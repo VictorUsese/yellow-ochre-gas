@@ -11,9 +11,12 @@ root.render(
 );
 
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.unregister("/service-worker.js").catch(() => {
-      // The app still works without offline support in unsupported local contexts.
-    });
-  });
+  window.addEventListener("load", async function unregisterServiceWorkers() {
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  for (let registration of registrations) {
+    registration.unregister();
+  }
 }
+
+);
+unregisterServiceWorkers()}
