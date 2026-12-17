@@ -1,0 +1,15 @@
+[build]
+  # The deployable site is the Create React App (CRACO) app in /frontend.
+  # Install its dependencies from frontend/package-lock.json, then run the
+  # root "build" script, which builds the frontend.
+  command = "npm ci --prefix frontend && npm run build"
+  publish = "frontend/build"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# The app uses React Router's BrowserRouter, so every path must serve index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
