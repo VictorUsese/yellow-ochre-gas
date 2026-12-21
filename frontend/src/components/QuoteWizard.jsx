@@ -468,7 +468,7 @@ function ReviewStep({ values, form, submitState }) {
       </div>
       <label className="quote-consent">
         <input type="checkbox" {...form.register("gdprConsent")} />
-        <span>I consent to Yellow Ochre Gas using these details to contact me about this quote request.</span>
+        <span>I consent to Essex Heating Services using these details to contact me about this quote request.</span>
       </label>
       {form.formState.errors.gdprConsent && <p className="form-error">{form.formState.errors.gdprConsent.message}</p>}
       {submitState.message && <p className={`quote-submit-state ${submitState.status}`}>{submitState.message}</p>}
@@ -490,7 +490,7 @@ function QuoteSidebar({ values, selectedType }) {
         </ul>
       </section>
       <section>
-        <h2>Why choose Yellow Ochre Gas</h2>
+        <h2>Why choose Essex Heating Services</h2>
         <ul>
           <li>Local trusted engineers</li>
           <li>24/7 support</li>

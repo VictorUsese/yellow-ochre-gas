@@ -60,7 +60,7 @@ export default function CustomerDashboard() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${receipt.receiptId || "yellow-ochre-receipt"}.json`;
+      link.download = `${receipt.receiptId || "essex-heating-receipt"}.json`;
       link.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -71,7 +71,7 @@ export default function CustomerDashboard() {
   return (
     <section className="dashboard-page">
       <div className="page-heading">
-        <span className="eyebrow">Customer area foundation</span>
+        <span className="eyebrow">Customer dashboard</span>
         <h1>My bookings</h1>
         <p>A simple customer space for current jobs, completed work, service history and receipts.</p>
         {status.message && <p className="quote-submit-state offline" role="status">{status.message}</p>}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronUp } from "lucide-react";
+import { BrandLogo } from "./AppShell";
 import {
   Phone,
   MapPin,
@@ -79,12 +80,7 @@ const [showScroll, setShowScroll] = useState(false);
           {/* COMPANY */}
           <div>
             <div className="flex items-center gap-2 mb-6">
-              <div className="w-10 h-10 bg-yellow-500 rounded-full flex items-center justify-center">
-                <span className="font-bold text-black">YO</span>
-              </div>
-              <span className="font-bold">
-                Yellow Ochre <span className="text-yellow-500">Gas</span>
-              </span>
+              <BrandLogo />
             </div>
 
             <p className="text-gray-400 text-sm mb-6 leading-relaxed">
@@ -190,7 +186,7 @@ const [showScroll, setShowScroll] = useState(false);
       {/* BOTTOM BAR */}
       <div className="border-t border-gray-800">
         <div className="container mx-auto px-4 md:px-6 max-w-7xl py-6 flex flex-col md:flex-row justify-between items-center text-sm text-gray-500 gap-3">
-          <p>&copy; {currentYear} Yellow Ochre Gas. All rights reserved.</p>
+          <p>&copy; {currentYear} Essex Heating Services. All rights reserved.</p>
 
           <div className="flex gap-4 items-center">
             <a href="/admin" className="hover:text-yellow-500">

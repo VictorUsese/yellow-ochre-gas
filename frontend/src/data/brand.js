@@ -1,6 +1,6 @@
 export const brand = {
-  name: "Yellow Ochre Gas",
-  shortName: "Ochre Gas",
+  name: "Essex Heating Services",
+  shortName: "Essex Heating",
   phoneDisplay: "+44 7593 217699",
   phoneTel: "+447593217699",
   whatsapp: "https://wa.me/447593217699",
@@ -11,6 +11,7 @@ export const brand = {
   rating: "5.0",
   reviewCount: "166",
   assets: {
+    logo: "/assets/brand/essex-logo-cropped.webp",
     heroEngineer: "/images/Gas-engineer-at-work-in-kitchen.png",
     gasSafeEngineer: "/images/gas-safe-engineer-2.jpg",
     gasSafeBadge: "/images/gas-safe-engineer.jpg",

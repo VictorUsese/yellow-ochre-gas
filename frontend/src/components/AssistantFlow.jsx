@@ -129,7 +129,7 @@ export default function AssistantFlow({ issueId }) {
 
       <aside className="support-panel">
         <h2>Can I call someone now?</h2>
-        <p>Yes. Call Yellow Ochre Gas on <strong>{brand.phoneDisplay}</strong>. If you smell gas or suspect carbon monoxide, leave the property and call <strong>{brand.gasEmergencyDisplay}</strong>.</p>
+        <p>Yes. Call Essex Heating Services on <strong>{brand.phoneDisplay}</strong>. If you smell gas or suspect carbon monoxide, leave the property and call <strong>{brand.gasEmergencyDisplay}</strong>.</p>
         <a className="call-action wide" href={`tel:${brand.phoneTel}`}>
           <Phone size={18} aria-hidden="true" />
           Call now

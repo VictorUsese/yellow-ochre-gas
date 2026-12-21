@@ -109,7 +109,7 @@ export default function HeroSection() {
               >
                 <img 
                   src="https://customer-assets.emergentagent.com/job_yellow-gas-pro/artifacts/ll9ta1gq_IMG_3934.JPG"
-                  alt="Yellow Ochre Gas - Plumbing & Heating"
+                  alt="Essex Heating Services - Plumbing & Heating"
                   className="w-full max-w-md lg:max-w-lg h-auto object-cover"
                   loading="eager"
                 />

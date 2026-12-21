@@ -31,7 +31,7 @@ export default function ProtectedRoute({ children, roles = [] }) {
           <Lock aria-hidden="true" />
           <span className="eyebrow">Access restricted</span>
           <h1>This area is not available for your account</h1>
-          <p>Sign out and use the correct Yellow Ochre Gas account if you need a different dashboard.</p>
+          <p>Sign out and use the correct Essex Heating Services account if you need a different dashboard.</p>
           <button className="primary-button" type="button" onClick={auth.logout}>Sign out</button>
         </div>
       </section>

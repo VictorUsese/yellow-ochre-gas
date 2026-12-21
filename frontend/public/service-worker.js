@@ -1,37 +1,16 @@
-const CACHE_NAME = "yellow-ochre-gas-pwa-v3";
+const CACHE_NAME = "essex-heating-services-pwa-v2";
 const CORE_ASSETS = [
   "/",
   "/offline.html",
   "/manifest.json",
+  "/assets/brand/essex-logo-cropped.webp",
+  "/assets/brand/essex-icon-192.png",
+  "/assets/brand/essex-icon-512.png",
   "/images/Gas-engineer-at-work-in-kitchen.png",
   "/images/gas-safe-engineer-2.jpg",
   "/images/gas-safe-engineer.jpg",
   "/images/icons8-google.svg"
 ];
-
-
-// In your service-worker.js
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  
-  // ✅ Never intercept API calls — let them go directly to Render
-  if (url.hostname === 'yellowochregas-website.onrender.com') {
-    return; // bypass service worker entirely for API calls
-  }
-  
-  // ✅ Never intercept non-GET requests
-  if (event.request.method !== 'GET') {
-    return;
-  }
-
-  // Handle other requests normally
-  event.respondWith(
-    caches.match(event.request).then((response) => {
-      return response || fetch(event.request);
-    })
-  );
-});
-
 
 
 async function putIfValid(request, response) {
@@ -78,6 +57,7 @@ self.addEventListener("fetch", (event) => {
 
   const { request } = event;
   const url = new URL(request.url);
+  if (url.hostname === "yellowochregas-website.onrender.com") return;
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirst(request, "/offline.html"));

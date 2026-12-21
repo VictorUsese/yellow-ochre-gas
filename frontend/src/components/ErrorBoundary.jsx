@@ -11,7 +11,7 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    console.error("Yellow Ochre Gas render error", error, info);
+    console.error("Essex Heating Services render error", error, info);
   }
 
   render() {
