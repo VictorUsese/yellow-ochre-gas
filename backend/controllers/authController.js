@@ -74,7 +74,7 @@ async function login(req, res, next) {
 
     if (!user) {
       return res.status(401).json({ 
-        message: "Those details did not match an active Yellow Ochre Gas account.",
+        message: "Those details did not match an active Essex Heating Services account.",
         debug: `No ${role} found with email ${email}`
       });
     }
@@ -83,7 +83,7 @@ async function login(req, res, next) {
 
     if (!passwordValid) {
       return res.status(401).json({ 
-        message: "Those details did not match an active Yellow Ochre Gas account.",
+        message: "Those details did not match an active Essex Heating Services account.",
         debug: "Password mismatch"
       });
     }

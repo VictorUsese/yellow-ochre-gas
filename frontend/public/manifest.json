@@ -1,37 +1,29 @@
 {
-  "name": "Yellow Ochre Gas",
-  "short_name": "Ochre Gas",
-  "description": "Guided plumbing, boiler, and heating assistant for Braintree and nearby Essex.",
+  "name": "Essex Heating Services",
+  "short_name": "Essex Heating",
+  "description": "Heating and plumbing services for Braintree and nearby Essex.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#ffffff",
-  "theme_color": "#000000",
+  "background_color": "#F8FAFC",
+  "theme_color": "#102B46",
   "icons": [
     {
-      "src": "/images/gas-safe-engineer.jpg",
-      "sizes": "306x165",
-      "type": "image/jpeg",
+      "src": "/assets/brand/essex-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/images/gas-safe-engineer-2.jpg",
-      "sizes": "640x640",
-      "type": "image/jpeg",
+      "src": "/assets/brand/essex-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ],
   "shortcuts": [
-    {
-      "name": "Emergency request",
-      "short_name": "Emergency",
-      "url": "/assistant/emergency"
-    },
-    {
-      "name": "Boiler problem",
-      "short_name": "Boiler",
-      "url": "/assistant/boiler-problem"
-    }
+    { "name": "Emergency request", "short_name": "Emergency", "url": "/assistant/emergency" },
+    { "name": "Boiler problem", "short_name": "Boiler", "url": "/assistant/boiler-problem" }
   ]
 }

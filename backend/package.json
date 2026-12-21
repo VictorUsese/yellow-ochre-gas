@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "lockfileVersion": 3,
   "requires": true,
-  "description": "Yellow Ochre Gas API - Express.js Backend",
+  "description": "Essex Heating Services API - Express.js Backend",
   "main": "server.js",
   "scripts": {
     "dev": "node server.js",

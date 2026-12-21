@@ -178,7 +178,7 @@ export default function AdminPage() {
     <section className="dashboard-page">
       <div className="page-heading">
         <span className="eyebrow">
-          Admin dashboard foundation
+          Admin dashboard
         </span>
 
         <h1>Operations dashboard</h1>

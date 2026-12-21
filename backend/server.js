@@ -59,7 +59,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 120 }));
 
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, service: "Yellow Ochre Gas API" });
+  res.json({ ok: true, service: "Essex Heating Services API" });
 });
 
 app.use("/api/auth", authRoutes);
@@ -76,7 +76,7 @@ app.use(errorHandler);
 connectDB()
   .then(() => {
     app.listen(PORT, () => {
-      console.log(`Yellow Ochre Gas API running on port ${PORT}`);
+      console.log(`Essex Heating Services API running on port ${PORT}`);
     });
   })
   .catch((error) => {

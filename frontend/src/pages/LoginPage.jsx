@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { brand } from "../data/brand";
 
 const roleLabels = {
   ADMIN: "Admin",
@@ -33,7 +34,7 @@ export default function LoginPage() {
       const fallback = form.role === "ADMIN" ? "/admin" : form.role === "ENGINEER" ? "/engineer" : "/customer";
       navigate(location.state?.from?.pathname || fallback, { replace: true });
     } catch {
-      setError("Those details did not match an active Yellow Ochre Gas account.");
+      setError("Those details did not match an active Essex Heating Services account.");
     } finally {
       setSubmitting(false);
     }
@@ -42,10 +43,11 @@ export default function LoginPage() {
   return (
     <section className="admin-login">
       <div className="login-card">
+        <img className="login-brand-logo" src={brand.assets.logo} alt={brand.name} />
         <Lock aria-hidden="true" />
         <span className="eyebrow">Secure access</span>
         <h1>{roleLabels[form.role]} sign in</h1>
-        <p>Use your Yellow Ochre Gas account to open the correct dashboard.</p>
+        <p>Use your Essex Heating Services account to open the correct dashboard.</p>
 
         <form onSubmit={handleSubmit} className="form-grid">
           {error && <p className="form-error" role="alert">{error}</p>}

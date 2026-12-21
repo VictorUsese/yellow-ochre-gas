@@ -7,16 +7,13 @@ const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <React.StrictMode>
     <App />
-  </React.StrictMode>,
+  </React.StrictMode>
 );
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", async function unregisterServiceWorkers() {
-  const registrations = await navigator.serviceWorker.getRegistrations();
-  for (let registration of registrations) {
-    registration.unregister();
-  }
+if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js").catch((error) => {
+      console.warn("Offline support could not be started.", error);
+    });
+  });
 }
-
-);
-unregisterServiceWorkers()}

@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Phone, Menu } from "lucide-react";
 import Button from "./ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "./ui/sheet";
+import { BrandLogo } from "./AppShell";
 
 const navLinks = [
   { href: "#about", label: "About" },
@@ -72,21 +73,7 @@ export default function Navbar({ scrolled }) {
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
-            <div className="w-10 h-10 bg-yellow-500 rounded-full flex items-center justify-center">
-              <span className="font-heading font-bold text-black text-lg">YO</span>
-            </div>
-
-            <div className="hidden sm:block">
-              <span className="font-heading font-bold text-black text-xl">
-                Yellow Ochre
-              </span>
-              <span className="font-heading text-yellow-500 text-xl ml-1">
-                Gas
-              </span>
-              <span className="text-xs text-gray-500 block">
-                Gas Safe Registered
-              </span>
-            </div>
+            <BrandLogo />
           </a>
 
           {/* Desktop Navigation */}
@@ -147,17 +134,7 @@ export default function Navbar({ scrolled }) {
 
                   {/* Logo */}
                   <div className="flex items-center gap-2 pb-4 border-b border-gray-100">
-                    <div className="w-10 h-10 bg-yellow-500 rounded-full flex items-center justify-center">
-                      <span className="font-heading font-bold text-black text-lg">YO</span>
-                    </div>
-                    <div>
-                      <span className="font-heading font-bold text-black">
-                        Yellow Ochre
-                      </span>
-                      <span className="font-heading text-yellow-500 ml-1">
-                        Gas
-                      </span>
-                    </div>
+                    <BrandLogo />
                   </div>
 
                   {/* Links */}

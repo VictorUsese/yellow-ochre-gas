@@ -4,14 +4,14 @@ import QuoteWizard from "../components/QuoteWizard";
 
 export default function QuotePage() {
   useEffect(() => {
-    document.title = "Get a Quote | Yellow Ochre Gas";
+    document.title = "Get a Quote | Essex Heating Services";
 
     const script = document.createElement("script");
     script.type = "application/ld+json";
     script.text = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "LocalBusiness",
-      name: "Yellow Ochre Gas",
+      name: "Essex Heating Services",
       areaServed: ["Braintree", "Essex", "London"],
       serviceType: ["Boiler Installation London", "Bathroom Installation London", "Emergency Plumbing London", "Gas Safe Engineers London"]
     });

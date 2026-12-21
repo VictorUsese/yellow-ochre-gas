@@ -58,7 +58,7 @@ export default function EngineerDashboard() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${report.reportId || "yellow-ochre-service-report"}.json`;
+      link.download = `${report.reportId || "essex-heating-service-report"}.json`;
       link.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -69,15 +69,15 @@ export default function EngineerDashboard() {
   return (
     <section className="dashboard-page">
       <div className="page-heading">
-        <span className="eyebrow">Engineer area foundation</span>
+        <span className="eyebrow">Engineer dashboard</span>
         <h1>Assigned jobs</h1>
-        <p>Engineers can see the customer problem summary, postcode, call link, status and notes foundation.</p>
+        <p>Review your assigned jobs, customer details, status and notes.</p>
         {status.message && <p className="quote-submit-state offline" role="status">{status.message}</p>}
       </div>
 
       <div className="panel-grid two">
         {status.loading ? (
-          <EmptyState title="Loading assigned jobs" text="Checking your current Yellow Ochre Gas jobs." />
+          <EmptyState title="Loading assigned jobs" text="Checking your current Essex Heating Services jobs." />
         ) : jobs.length ? jobs.map((job) => {
           const booking = job.booking || {};
           return (

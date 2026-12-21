@@ -18,7 +18,7 @@ export default function ConfirmationPage() {
     <section className="confirmation-page">
       <span className="eyebrow">Request received</span>
       <h1>Help request {publicId} is ready</h1>
-      <p>Yellow Ochre Gas will check urgency, call you back, and book the right engineer.</p>
+      <p>Essex Heating Services will check urgency, call you back, and book the right engineer.</p>
 
       {offline && (
         <div className="next-panel warning">
