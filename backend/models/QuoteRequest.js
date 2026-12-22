@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const quoteRequestSchema = new mongoose.Schema(
   {
     publicId: { type: String, unique: true, index: true },
-    quoteType: { type: String, enum: ["boiler", "bathroom"], required: true, index: true },
+    quoteType: { type: String, enum: ["boiler", "bathroom", "plumbing"], required: true, index: true },
     customer: {
       name: { type: String, required: true },
       email: { type: String, required: true },
