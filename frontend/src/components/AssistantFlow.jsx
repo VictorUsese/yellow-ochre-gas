@@ -1,17 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle, Phone } from "lucide-react";
 import { getAssistantFlow } from "../data/assistantFlows";
 import { brand } from "../data/brand";
 import { createBooking } from "../services/api";
+import { clearPendingBooking, createSubmissionId, isRejectedSubmission, readPendingBooking, savePendingBooking } from "../data/bookingSubmission";
 import BookingSummary from "./BookingSummary";
-
-const fallbackKey = "yellow-ochre-bookings";
-
-function saveFallbackBooking(booking) {
-  const existing = JSON.parse(localStorage.getItem(fallbackKey) || "[]");
-  localStorage.setItem(fallbackKey, JSON.stringify([booking, ...existing].slice(0, 10)));
-}
 
 function shouldShowSafety(step, value) {
   return step.safety && (value === "Yes" || value === "Not sure");
@@ -20,9 +14,14 @@ function shouldShowSafety(step, value) {
 export default function AssistantFlow({ issueId }) {
   const navigate = useNavigate();
   const flow = useMemo(() => getAssistantFlow(issueId), [issueId]);
-  const [stepIndex, setStepIndex] = useState(0);
-  const [answers, setAnswers] = useState({});
-  const [error, setError] = useState("");
+  const [pending, setPending] = useState(() => readPendingBooking(issueId));
+  const [savedLocally, setSavedLocally] = useState(Boolean(pending));
+  const [startingNew, setStartingNew] = useState(false);
+  const pendingRef = useRef(pending);
+  const submittingRef = useRef(false);
+  const [stepIndex, setStepIndex] = useState(() => pending ? flow.length - 1 : 0);
+  const [answers, setAnswers] = useState(() => pending?.answers || {});
+  const [error, setError] = useState(() => pending ? "A previous submission could not be confirmed. Retry the same request or call us." : "");
   const [saving, setSaving] = useState(false);
   const step = flow[stepIndex];
   const progress = Math.round(((stepIndex + 1) / flow.length) * 100);
@@ -54,33 +53,61 @@ export default function AssistantFlow({ issueId }) {
     window.scrollTo(0, 0);
   };
 
-  const confirmBooking = async () => {
-    const localId = `YOG-${Math.floor(1000 + Math.random() * 9000)}`;
-    const payload = {
-      issueType: issueId,
-      answers,
-      postcode: answers.postcode,
-      urgency: answers.urgency || (issueId === "emergency" ? "Emergency" : "Flexible"),
-      preference: answers.preference || "Call-back",
-      mediaNote: answers.mediaNote || "",
-      customer: {
-        name: answers.name,
-        phone: answers.phone
-      }
-    };
+  const startNewRequest = () => {
+    clearPendingBooking(issueId);
+    pendingRef.current = null;
+    setPending(null);
+    setSavedLocally(false);
+    setStartingNew(false);
+    setError("");
+    setStepIndex(0);
+    window.scrollTo(0, 0);
+  };
 
+  const confirmBooking = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSaving(true);
     setError("");
 
     try {
+      let payload = pendingRef.current;
+      if (!payload) {
+        payload = {
+          submissionId: createSubmissionId(),
+          issueType: issueId,
+          answers,
+          postcode: answers.postcode,
+          urgency: answers.urgency || (issueId === "emergency" ? "Emergency" : "Flexible"),
+          preference: answers.preference || "Call-back",
+          mediaNote: answers.mediaNote || "",
+          customer: { name: answers.name, phone: answers.phone }
+        };
+        pendingRef.current = payload;
+        setPending(payload);
+        setSavedLocally(savePendingBooking(issueId, payload));
+      }
       const response = await createBooking(payload);
-      saveFallbackBooking({ ...payload, publicId: response.publicId || response.booking?.publicId || localId, status: response.booking?.status || "Request received" });
-      navigate(`/confirmation/${response.publicId || response.booking?.publicId || localId}`, { state: { booking: response.booking || payload } });
-    } catch (apiError) {
-      const fallback = { ...payload, publicId: localId, status: payload.urgency === "Emergency" ? "Emergency review" : "Request received", createdAt: new Date().toISOString() };
-      saveFallbackBooking(fallback);
-      navigate(`/confirmation/${localId}`, { state: { booking: fallback, offline: true } });
+      if (!response?.publicId || response.booking?.publicId !== response.publicId) {
+        throw new Error("Booking confirmation missing");
+      }
+      clearPendingBooking(issueId);
+      pendingRef.current = null;
+      navigate(`/confirmation/${response.publicId}`, { state: { booking: response.booking, confirmed: true } });
+    } catch (submissionError) {
+      if (isRejectedSubmission(submissionError)) {
+        clearPendingBooking(issueId);
+        pendingRef.current = null;
+        setPending(null);
+        setSavedLocally(false);
+        setError("Your request was not accepted. Go back to check your details, then try again.");
+      } else if (pendingRef.current) {
+        setError("We could not confirm whether your request was received. Retry the same request to check, or call us if it is urgent.");
+      } else {
+        setError("This browser could not prepare the request. Please call us for help.");
+      }
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
@@ -101,6 +128,13 @@ export default function AssistantFlow({ issueId }) {
             issueId={issueId}
             answers={answers}
             saving={saving}
+            pending={Boolean(pending)}
+            savedLocally={savedLocally}
+            error={error}
+            startingNew={startingNew}
+            onStartNew={() => setStartingNew(true)}
+            onCancelNew={() => setStartingNew(false)}
+            onConfirmNew={startNewRequest}
             onBack={backStep}
             onConfirm={confirmBooking}
           />
@@ -223,12 +257,17 @@ function GasSafetyNotice() {
   );
 }
 
-function ReviewStep({ step, issueId, answers, saving, onBack, onConfirm }) {
+function ReviewStep({ step, issueId, answers, saving, pending, savedLocally, error, startingNew, onStartNew, onCancelNew, onConfirmNew, onBack, onConfirm }) {
   return (
     <>
       <h1>{step.title}</h1>
       <p className="step-help">{step.help}</p>
       <BookingSummary booking={{ issueId, answers }} />
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {pending && savedLocally && !saving && (
+        <p className="small-note">A copy is saved on this device for retry. This does not confirm receipt.</p>
+      )}
+      {saving && <p role="status">Submitting your request…</p>}
       <div className="next-panel">
         <CheckCircle size={22} aria-hidden="true" />
         <div>
@@ -237,11 +276,22 @@ function ReviewStep({ step, issueId, answers, saving, onBack, onConfirm }) {
         </div>
       </div>
       <div className="step-actions">
-        <button className="secondary-button" type="button" onClick={onBack}>Back</button>
+        <button className="secondary-button" type="button" onClick={onBack} disabled={saving || pending}>Back</button>
         <button className="primary-button" type="button" onClick={onConfirm} disabled={saving}>
-          {saving ? "Sending..." : "Confirm request"}
+          {saving ? "Sending..." : pending ? "Retry same request" : "Confirm request"}
         </button>
       </div>
+      {pending && !saving && (startingNew ? (
+        <div className="next-panel warning">
+          <div>
+            <p>The earlier request may have reached us. Starting a new one could create a duplicate.</p>
+            <button className="secondary-button" type="button" onClick={onCancelNew}>Cancel</button>{" "}
+            <button className="secondary-button" type="button" onClick={onConfirmNew}>Start a new request</button>
+          </div>
+        </div>
+      ) : (
+        <button className="secondary-button" type="button" onClick={onStartNew}>Start a different request</button>
+      ))}
     </>
   );
 }

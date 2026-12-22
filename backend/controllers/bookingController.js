@@ -1,6 +1,7 @@
 const Booking = require("../models/Booking");
 const Customer = require("../models/Customer");
 const Job = require("../models/Job");
+const { isDeepStrictEqual } = require("node:util");
 
 function normaliseMap(value = {}) {
   return Object.entries(value).reduce((acc, [key, item]) => {
@@ -15,38 +16,77 @@ function hasSafetyFlag(answers = {}) {
 
 async function createBooking(req, res, next) {
   try {
-    const { customer: customerPayload, issueType, postcode, urgency, preference, answers = {}, mediaNote } = req.body;
-    const phone = customerPayload.phone.trim();
+    const { customer: customerPayload, issueType, postcode, urgency, preference, answers = {}, mediaNote, submissionId } = req.body;
+    if (submissionId !== undefined && (typeof submissionId !== "string" || !/^[a-f0-9]{24}$/.test(submissionId))) {
+      return res.status(400).json({ message: "Invalid submission ID" });
+    }
 
-    const customer = await Customer.findOneAndUpdate(
-      { phone },
-      {
-        $set: {
-          name: customerPayload.name.trim(),
-          phone,
-          email: customerPayload.email
-        }
-      },
-      { new: true, upsert: true }
+    const phone = customerPayload.phone.trim();
+    const name = customerPayload.name.trim();
+    const safetyFlag = hasSafetyFlag(answers);
+    const requestedUrgency = safetyFlag ? "Emergency" : urgency || "Flexible";
+    const requestedPreference = preference || "Call-back";
+    const normalisedAnswers = normaliseMap(answers);
+    const loadSubmission = () => Booking.findById(submissionId).populate("customer");
+    let booking = submissionId ? await loadSubmission() : null;
+    let reused = Boolean(booking);
+
+    if (!booking) {
+      const customer = await Customer.findOneAndUpdate(
+        { phone },
+        { $set: { name, phone, email: customerPayload.email } },
+        { new: true, upsert: true }
+      );
+
+      try {
+        booking = await Booking.create({
+          ...(submissionId ? { _id: submissionId } : {}),
+          customer: customer._id,
+          issueType,
+          postcode,
+          urgency: requestedUrgency,
+          preference: requestedPreference,
+          answers: normalisedAnswers,
+          mediaNote,
+          safetyFlag,
+          status: "Pending job creation"
+        });
+      } catch (error) {
+        // Concurrent retries can race to insert the same booking ID.
+        if (!submissionId || error.code !== 11000 || !error.keyPattern?._id) throw error;
+        booking = await loadSubmission();
+        if (!booking) throw error;
+        reused = true;
+      }
+    }
+
+    if (reused) {
+      const storedAnswers = booking.answers instanceof Map ? Object.fromEntries(booking.answers) : normaliseMap(booking.answers || {});
+      const matches = booking.customer?.phone === phone && booking.customer?.name === name
+        && (!customerPayload.email || booking.customer?.email === customerPayload.email)
+        && booking.issueType === issueType && booking.postcode === postcode.trim()
+        && booking.urgency === requestedUrgency && booking.preference === requestedPreference
+        && (booking.mediaNote || "") === (mediaNote || "")
+        && isDeepStrictEqual(storedAnswers, normalisedAnswers);
+      if (!matches) return res.status(409).json({ message: "Submission ID already used for a different request" });
+    }
+
+    const emergency = booking.safetyFlag || booking.urgency === "Emergency";
+    // A stable job ID makes retries repair a partial write without creating another job.
+    await Job.findOneAndUpdate(
+      { _id: booking._id },
+      { $setOnInsert: { booking: booking._id, status: emergency ? "Emergency triage" : "Unassigned" } },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
     );
 
-    const safetyFlag = hasSafetyFlag(answers);
-    const booking = await Booking.create({
-      customer: customer._id,
-      issueType,
-      postcode,
-      urgency: safetyFlag ? "Emergency" : urgency,
-      preference,
-      answers: normaliseMap(answers),
-      mediaNote,
-      safetyFlag,
-      status: (safetyFlag || urgency === "Emergency") ? "Emergency review" : "Request received"
-    });
-
-    await Job.create({
-      booking: booking._id,
-      status: booking.status === "Emergency review" ? "Emergency triage" : "Unassigned"
-    });
+    if (booking.status === "Pending job creation") {
+      const status = emergency ? "Emergency review" : "Request received";
+      booking = await Booking.findOneAndUpdate(
+        { _id: booking._id, status: "Pending job creation" },
+        { $set: { status } },
+        { new: true }
+      ) || await Booking.findById(booking._id);
+    }
 
     const populated = await booking.populate("customer");
     res.status(201).json({ publicId: booking.publicId, booking: populated });
