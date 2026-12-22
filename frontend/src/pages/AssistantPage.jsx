@@ -3,5 +3,5 @@ import AssistantFlow from "../components/AssistantFlow";
 
 export default function AssistantPage() {
   const { issueId = "not-sure" } = useParams();
-  return <AssistantFlow issueId={issueId} />;
+  return <AssistantFlow key={issueId} issueId={issueId} />;
 }
