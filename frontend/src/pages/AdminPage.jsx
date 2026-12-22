@@ -10,6 +10,7 @@ import {
   getAdminDashboard,
 } from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { getQuoteCategoryLabel } from "../data/quoteCategoryLabels";
 
 import {
   JobCard,
@@ -232,11 +233,7 @@ export default function AdminPage() {
                   <div className="job-card-head">
                     <div>
                       <strong>{quote.publicId}</strong>
-                      <p>
-                        {quote.quoteType === "boiler"
-                          ? "Boiler installation quote"
-                          : "Bathroom installation quote"}
-                      </p>
+                      <p>{getQuoteCategoryLabel(quote.quoteType)}</p>
                     </div>
                     <span className={quote.emergencyFlag ? "status-pill urgent" : "status-pill"}>
                       {quote.status}
