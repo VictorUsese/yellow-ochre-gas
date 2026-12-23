@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle,
@@ -17,80 +17,45 @@ import {
   EmptyState,
 } from "../components/DashboardList";
 
-const sampleDashboard = {
-  quotes: [
-    {
-      _id: "quote-1",
-      publicId: "YOG-Q-5001",
-      quoteType: "boiler",
-      postcode: "CM7 3DP",
-      emergencyFlag: true,
-      status: "Priority quote review",
-      customer: {
-        name: "Alex Morgan",
-        phone: "07593 217699",
-        email: "alex@example.com",
-      },
-    },
-    {
-      _id: "quote-2",
-      publicId: "YOG-Q-5002",
-      quoteType: "bathroom",
-      postcode: "CM77 7WT",
-      emergencyFlag: false,
-      status: "New quote request",
-      customer: {
-        name: "Priya Shah",
-        phone: "07593 217699",
-        email: "priya@example.com",
-      },
-    },
-  ],
-
-  bookings: [
-    {
-      id: "1",
-      publicId: "YOG-5001",
-      issueType: "Water leak",
-      postcode: "CM7 3DP",
-      urgency: "Emergency",
-      status: "Emergency review",
-      customer: {
-        name: "Mrs Taylor",
-        phone: "07593 217699",
-      },
-    },
-    {
-      id: "2",
-      publicId: "YOG-5002",
-      issueType: "Boiler service",
-      postcode: "CM77 7WT",
-      urgency: "This week",
-      status: "New",
-      customer: {
-        name: "Mr Patel",
-        phone: "07593 217699",
-      },
-    },
-  ],
-
-  engineers: [
-    {
-      _id: "demo-engineer",
-      name: "Demo Engineer",
-      skills: ["Boiler", "Plumbing"],
-      active: true,
-    },
-  ],
-
-  reviews: [],
-  locationPages: [],
+const emptyDashboard = {
+  bookings: [], jobs: [], quotes: [], engineers: [], reviews: [], locationPages: [],
 };
+
+const recordId = value => value?._id || value?.id || value;
+
+function AssignmentControl({ bookingId, engineers, assignedId, selected, onSelect, request, onAssign }) {
+  const available = engineers.filter(engineer => engineer.active);
+  const engineerId = selected || assignedId || available[0]?._id || "";
+  return (
+    <div>
+      <label>
+        Engineer
+        <select value={engineerId} disabled={request?.loading || !available.length}
+          onChange={event => onSelect(event.target.value)}>
+          {!available.some(engineer => engineer._id === engineerId) && (
+            <option value={engineerId}>{engineerId ? "Current engineer unavailable" : "No active engineers"}</option>
+          )}
+          {available.map(engineer => <option key={engineer._id} value={engineer._id}>{engineer.name}</option>)}
+        </select>
+      </label>
+      <button className="mini-button" type="button"
+        disabled={request?.loading || !available.some(engineer => engineer._id === engineerId)}
+        onClick={() => onAssign(bookingId, engineerId)}>
+        <UserPlus size={16} aria-hidden="true" />
+        {request?.loading ? "Assigning…" : "Assign"}
+      </button>
+      {request?.error && <p role="alert">{request.error}</p>}
+    </div>
+  );
+}
 
 export default function AdminPage() {
   const { token, logout } = useAuth();
-  const [dashboard, setDashboard] = useState(sampleDashboard);
+  const [dashboard, setDashboard] = useState(emptyDashboard);
   const [error, setError] = useState("");
+  const [assignments, setAssignments] = useState({});
+  const [selections, setSelections] = useState({});
+  const pending = useRef(new Set());
 
   useEffect(() => {
     if (!token) return;
@@ -98,12 +63,13 @@ export default function AdminPage() {
     const fetchDashboard = async () => {
       try {
         const data = await getAdminDashboard(token);
-        console.log("RAW API RESPONSE:", data);
+        setError("");
 
         setDashboard({
           bookings: Array.isArray(data?.bookings)
             ? data.bookings
             : [],
+          jobs: Array.isArray(data?.jobs) ? data.jobs : [],
 
           quotes: Array.isArray(data?.quotes)
             ? data.quotes
@@ -121,53 +87,53 @@ export default function AdminPage() {
             ? data.locationPages
             : [],
         });
-      } catch (error) {
-        console.error("Dashboard fetch error:", error);
-        setError("Live admin dashboard could not load. Showing the safe fallback view.");
-        setDashboard(sampleDashboard);
+      } catch {
+        setError("The live admin dashboard could not load. Please refresh to retry.");
+        setDashboard(emptyDashboard);
       }
     };
 
     fetchDashboard();
   }, [token]);
 
-  const handleAssign = async (jobId) => {
+  const handleAssign = async (bookingId, engineerId) => {
+    if (!bookingId || !engineerId || pending.current.has(bookingId)) return;
+    pending.current.add(bookingId);
+    setAssignments(current => ({ ...current, [bookingId]: { loading: true } }));
     try {
-      await assignEngineer(
-        token,
-        jobId,
-        dashboard?.engineers?.[0]?._id || "demo-engineer"
-      );
-
-      setDashboard((current) => ({
+      const job = await assignEngineer(token, bookingId, engineerId);
+      if (!job?._id || recordId(job.booking) !== bookingId || recordId(job.engineer) !== engineerId) {
+        throw new Error("The server did not confirm the assignment. Refresh before retrying.");
+      }
+      setDashboard(current => ({
         ...current,
-
-        bookings: current?.bookings?.map((booking) =>
-          booking._id === jobId || booking.id === jobId
-            ? {
-                ...booking,
-                status: "Engineer assigned",
-              }
-            : booking
-        ) || [],
+        jobs: [...current.jobs.filter(item => recordId(item.booking) !== bookingId), job],
       }));
+      setAssignments(current => ({ ...current, [bookingId]: {} }));
+      setSelections(current => ({ ...current, [bookingId]: "" }));
     } catch (error) {
-      console.error("Assign engineer error:", error);
-
-      // optimistic UI fallback
-      setDashboard((current) => ({
-        ...current,
-
-        bookings: current?.bookings?.map((booking) =>
-          booking._id === jobId || booking.id === jobId
-            ? {
-                ...booking,
-                status: "Engineer assigned",
-              }
-            : booking
-        ) || [],
-      }));
+      const message = error.response?.data?.message || error.message || "Please try again.";
+      setAssignments(current => ({ ...current, [bookingId]: {
+        error: `Assignment not confirmed. ${message} Refresh to check the current status.`,
+      } }));
+    } finally {
+      pending.current.delete(bookingId);
     }
+  };
+
+  const jobFor = booking => dashboard.jobs.find(job => recordId(job.booking) === recordId(booking));
+  const displayBooking = booking => {
+    const job = jobFor(booking);
+    return job ? { ...booking, status: job.status, engineer: job.engineer } : booking;
+  };
+  const assignmentControl = booking => {
+    const id = recordId(booking);
+    const job = jobFor(booking);
+    if (!job) return <span>Job unavailable for assignment</span>;
+    return <AssignmentControl bookingId={id} engineers={dashboard.engineers}
+      assignedId={recordId(job.engineer) || ""} selected={selections[id]}
+      onSelect={value => setSelections(current => ({ ...current, [id]: value }))}
+      request={assignments[id]} onAssign={handleAssign} />;
   };
 
   const emergencyBookings =
@@ -268,25 +234,8 @@ export default function AdminPage() {
                   key={
                     booking._id || booking.id
                   }
-                  job={booking}
-                  actions={
-                    <button
-                      className="mini-button"
-                      type="button"
-                      onClick={() =>
-                        handleAssign(
-                          booking._id ||
-                            booking.id
-                        )
-                      }
-                    >
-                      <UserPlus
-                        size={16}
-                        aria-hidden="true"
-                      />
-                      Assign
-                    </button>
-                  }
+                  job={displayBooking(booking)}
+                  actions={assignmentControl(booking)}
                 />
               ))
             ) : (
@@ -313,25 +262,8 @@ export default function AdminPage() {
                       booking._id ||
                       booking.id
                     }
-                    job={booking}
-                    actions={
-                      <button
-                        className="mini-button"
-                        type="button"
-                        onClick={() =>
-                          handleAssign(
-                            booking._id ||
-                              booking.id
-                          )
-                        }
-                      >
-                        <UserPlus
-                          size={16}
-                          aria-hidden="true"
-                        />
-                        Assign
-                      </button>
-                    }
+                    job={displayBooking(booking)}
+                    actions={assignmentControl(booking)}
                   />
                 )
               )
