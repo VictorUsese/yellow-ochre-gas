@@ -10,7 +10,7 @@ import {
   getAdminDashboard,
 } from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import { getQuoteCategoryLabel } from "../data/quoteCategoryLabels";
+import AdminQuoteCard from "../components/AdminQuoteCard";
 
 import {
   JobCard,
@@ -192,30 +192,16 @@ export default function AdminPage() {
           <div className="stack">
             {dashboard?.quotes?.length ? (
               dashboard.quotes.map((quote) => (
-                <article
-                  className="job-card"
-                  key={quote._id || quote.publicId}
-                >
-                  <div className="job-card-head">
-                    <div>
-                      <strong>{quote.publicId}</strong>
-                      <p>{getQuoteCategoryLabel(quote.quoteType)}</p>
-                    </div>
-                    <span className={quote.emergencyFlag ? "status-pill urgent" : "status-pill"}>
-                      {quote.status}
-                    </span>
-                  </div>
-                  <dl className="job-meta">
-                    <div><dt>Postcode</dt><dd>{quote.postcode}</dd></div>
-                    <div><dt>Customer</dt><dd>{quote.customer?.name}</dd></div>
-                    <div><dt>Phone</dt><dd>{quote.customer?.phone}</dd></div>
-                  </dl>
-                </article>
+                <AdminQuoteCard key={quote._id || quote.publicId} quote={quote} token={token}
+                  onUpdated={updated => setDashboard(current => ({
+                    ...current,
+                    quotes: current.quotes.map(item => item._id === updated._id ? updated : item),
+                  }))} />
               ))
             ) : (
               <EmptyState
                 title="No quote leads found"
-                text="Boiler and bathroom quote requests will appear here."
+                text="Quotation requests will appear here."
               />
             )}
           </div>

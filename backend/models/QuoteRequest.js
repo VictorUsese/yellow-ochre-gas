@@ -39,4 +39,9 @@ quoteRequestSchema.pre("save", function setPublicId(next) {
   next();
 });
 
+quoteRequestSchema.statics.allowedStatuses = Object.freeze([
+  "New quote request",
+  "Priority quote review"
+]);
+
 module.exports = mongoose.model("QuoteRequest", quoteRequestSchema);
