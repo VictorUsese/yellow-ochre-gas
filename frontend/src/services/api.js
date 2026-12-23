@@ -109,6 +109,15 @@ export async function getAdminDashboard(token) {
   return response.data;
 }
 
+export async function updateAdminQuoteStatus(token, quoteId, status, expectedStatus) {
+  const response = await api.patch(
+    `/admin/quotes/${quoteId}`,
+    { status, expectedStatus },
+    authConfig(token)
+  );
+  return response.data;
+}
+
 export async function assignEngineer(token, jobId, engineerId) {
   const response = await api.patch(
     `/admin/jobs/${jobId}/assign`,

@@ -47,13 +47,27 @@ async function listQuotes(req, res, next) {
 
 async function updateQuoteStatus(req, res, next) {
   try {
-    const quote = await QuoteRequest.findByIdAndUpdate(
-      req.params.quoteId,
-      { status: req.body.status, assignedEngineer: req.body.engineerId },
-      { new: true }
-    );
+    const { status, expectedStatus } = req.body || {};
+    if (typeof req.params.quoteId !== "string" || !/^[a-f\d]{24}$/i.test(req.params.quoteId)) {
+      return res.status(400).json({ message: "Invalid quotation ID" });
+    }
+    if (!QuoteRequest.allowedStatuses.includes(status) ||
+        (expectedStatus !== undefined && typeof expectedStatus !== "string")) {
+      return res.status(400).json({ message: "Unsupported or missing quotation status" });
+    }
+    const quote = await QuoteRequest.findById(req.params.quoteId);
     if (!quote) return res.status(404).json({ message: "Quote request not found" });
-    return res.json(quote);
+    if (expectedStatus !== undefined && quote.status !== expectedStatus) {
+      return res.status(409).json({ message: "Quotation status changed. Refresh to review it." });
+    }
+    if (quote.status === status) return res.json(quote);
+    const updated = await QuoteRequest.findOneAndUpdate(
+      { _id: quote._id, status: quote.status },
+      { $set: { status } },
+      { new: true, runValidators: true }
+    );
+    if (!updated) return res.status(409).json({ message: "Quotation changed. Refresh to review it." });
+    return res.json(updated);
   } catch (error) {
     return next(error);
   }
