@@ -16,6 +16,7 @@ jest.mock("react-router-dom", () => ({
 }), { virtual: true });
 jest.mock("../services/api", () => ({ createBooking: jest.fn() }));
 jest.mock("../data/assistantFlows", () => ({
+  ...jest.requireActual("../data/assistantFlows"),
   getAssistantFlow: () => [{ type: "review", title: "Check the request", help: "Review your details." }]
 }));
 

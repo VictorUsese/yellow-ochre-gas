@@ -1,6 +1,7 @@
 import { issueOptions } from "../data/brand";
 
 function labelForIssue(issueId) {
+  if (issueId === "not-sure") return "Not sure";
   return issueOptions.find((issue) => issue.id === issueId)?.label || "Emergency request";
 }
 
