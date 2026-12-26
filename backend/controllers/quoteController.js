@@ -1,8 +1,19 @@
 const QuoteRequest = require("../models/QuoteRequest");
+const { isDeepStrictEqual } = require("node:util");
+const { quoteTypes, validateServiceDetails } = require("../data/quoteServiceRules");
 
 async function createQuote(req, res, next) {
   try {
-    const quote = await QuoteRequest.create({
+    const { submissionId } = req.body;
+    if (!quoteTypes.includes(req.body.quoteType)) {
+      return res.status(400).json({ message: "Unsupported quotation type" });
+    }
+    if (submissionId !== undefined && (typeof submissionId !== "string" || !/^[a-f0-9]{24}$/.test(submissionId))) {
+      return res.status(400).json({ message: "Invalid submission ID" });
+    }
+    const serviceError = validateServiceDetails(req.body.quoteType, req.body.details);
+    if (serviceError) return res.status(400).json({ message: serviceError });
+    const values = {
       quoteType: req.body.quoteType,
       customer: req.body.customer,
       postcode: req.body.postcode,
@@ -11,7 +22,27 @@ async function createQuote(req, res, next) {
       emergencyFlag: Boolean(req.body.emergencyFlag),
       consent: Boolean(req.body.consent),
       status: req.body.emergencyFlag ? "Priority quote review" : "New quote request"
-    });
+    };
+    let quote;
+    if (submissionId) quote = await QuoteRequest.findById(submissionId);
+    if (!quote) {
+      try {
+        quote = await QuoteRequest.create({ ...(submissionId ? { _id: submissionId } : {}), ...values });
+      } catch (error) {
+        if (!submissionId || error.code !== 11000 || !error.keyPattern?._id) throw error;
+        quote = await QuoteRequest.findById(submissionId);
+        if (!quote) throw error;
+      }
+    }
+    if (submissionId) {
+      const stored = quote.toObject ? quote.toObject() : quote;
+      const matches = stored.quoteType === values.quoteType &&
+        stored.customer?.name === values.customer?.name && stored.customer?.email === values.customer?.email &&
+        stored.customer?.phone === values.customer?.phone && stored.postcode === values.postcode &&
+        stored.address === values.address && stored.consent === values.consent &&
+        stored.emergencyFlag === values.emergencyFlag && isDeepStrictEqual(stored.details, values.details);
+      if (!matches) return res.status(409).json({ message: "Submission ID already used for a different quotation" });
+    }
 
     return res.status(201).json({
       publicId: quote.publicId,

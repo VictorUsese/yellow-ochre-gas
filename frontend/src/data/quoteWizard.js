@@ -19,6 +19,21 @@ export const quoteTypes = [
     eyebrow: "Plain English help",
     summary: "Request help for leaks, repairs, blocked drains, radiators, pipework, or not-sure problems.",
     image: "/images/gas-safe-engineer.jpg"
+  },
+  {
+    id: "commercial_servicing", title: "Commercial Servicing", eyebrow: "Business premises",
+    summary: "Request heating and plumbing servicing for business premises.",
+    image: "/images/commercial-servicing.svg", imageAlt: "Illustration of commercial heating plant equipment"
+  },
+  {
+    id: "repairs_installations", title: "Repairs & Installations", eyebrow: "Heating & plumbing",
+    summary: "Tell us about a repair, replacement, installation or upgrade.",
+    image: "/images/repairs-installations.svg", imageAlt: "Illustration of plumbing pipework and a repair tool"
+  },
+  {
+    id: "lpg", title: "LPG – Domestic & Commercial", eyebrow: "LPG enquiries",
+    summary: "Request an assessment of LPG servicing, repairs or installation work.",
+    image: "/images/lpg.svg", imageAlt: "Illustration of an outdoor LPG storage tank"
   }
 ];
 
@@ -97,6 +112,31 @@ export const quoteSteps = {
       fields: ["gdprConsent"]
     }
   ],
+  commercial_servicing: [
+    { id: "personal", title: "Contact and premises", fields: ["fullName", "email", "phone", "postcode", "address", "businessName"] },
+    { id: "commercial", title: "Commercial premises", fields: ["premisesType", "commercialRequest", "equipmentType", "multipleEquipment"] },
+    { id: "equipment", title: "Equipment details", fields: ["equipmentCount", "equipmentNotes"], when: values => values.multipleEquipment === "Yes" },
+    { id: "fault", title: "Describe the fault", fields: ["workDescription"], when: values => values.commercialRequest === "Fault" },
+    { id: "scope", title: "Describe the work", fields: ["workDescription"], when: values => Boolean(values.commercialRequest) && values.commercialRequest !== "Fault" },
+    { id: "planning", title: "Planning", fields: ["serviceTimeframe", "optionalNotes"] },
+    { id: "review", title: "Review and submit", fields: ["gdprConsent"] }
+  ],
+  repairs_installations: [
+    { id: "personal", title: "Contact and property", fields: ["fullName", "email", "phone", "postcode", "address"] },
+    { id: "work", title: "Type of work", fields: ["workType", "equipmentType", "propertyType"] },
+    { id: "repair", title: "Repair details", fields: ["faultTiming", "stillWorking", "workDescription"], when: values => values.workType === "Repair" },
+    { id: "installation", title: "Installation details", fields: ["existingSystem", "additionalWork", "workDescription"], when: values => ["Replacement", "New installation", "Upgrade"].includes(values.workType) },
+    { id: "otherWork", title: "Your requirements", fields: ["workDescription"], when: values => ["Something else", "Not sure"].includes(values.workType) },
+    { id: "planning", title: "Planning", fields: ["serviceTimeframe", "optionalNotes"] },
+    { id: "review", title: "Review and submit", fields: ["gdprConsent"] }
+  ],
+  lpg: [
+    { id: "safety", title: "LPG safety check", fields: ["gasSafety"] },
+    { id: "personal", title: "Contact and property", fields: ["fullName", "email", "phone", "postcode", "address"] },
+    { id: "lpgDetails", title: "LPG requirements", fields: ["premisesUse", "lpgWork", "lpgEquipment", "existingSystem", "workDescription"] },
+    { id: "planning", title: "Planning", fields: ["serviceTimeframe", "optionalNotes"] },
+    { id: "review", title: "Review and submit", fields: ["gdprConsent"] }
+  ],
   plumbing: [
     {
       id: "personal",
@@ -125,6 +165,23 @@ export const quoteSteps = {
     }
   ]
 };
+
+export function getQuoteSteps(type, values = {}) {
+  return (quoteSteps[type] || []).filter(step => !step.when || step.when(values));
+}
+
+export const serviceRequiredFields = {
+  commercial_servicing: ["businessName", "premisesType", "commercialRequest", "equipmentType", "multipleEquipment", "workDescription", "serviceTimeframe"],
+  repairs_installations: ["workType", "equipmentType", "propertyType", "workDescription", "serviceTimeframe"],
+  lpg: ["gasSafety", "premisesUse", "lpgWork", "existingSystem", "serviceTimeframe"]
+};
+
+export function requiredServiceFields(type, values) {
+  const fields = [...(serviceRequiredFields[type] || [])];
+  if (type === "commercial_servicing" && values.multipleEquipment === "Yes") fields.push("equipmentCount");
+  if (type === "repairs_installations" && values.workType === "Repair") fields.push("faultTiming", "stillWorking");
+  return fields;
+}
 
 export const defaultQuoteValues = {
   quoteType: "",
@@ -178,10 +235,32 @@ export const defaultQuoteValues = {
   immediateRisk: "",
   affectedArea: "",
   urgencyPreference: "",
+  businessName: "", premisesType: "", commercialRequest: "", equipmentType: "",
+  multipleEquipment: "", equipmentCount: "", equipmentNotes: "", workType: "",
+  faultTiming: "", stillWorking: "", existingSystem: "", additionalWork: "",
+  workDescription: "", serviceTimeframe: "", gasSafety: "", premisesUse: "", lpgWork: "", lpgEquipment: "",
   gdprConsent: false
 };
 
 export const fieldConfig = {
+  businessName: { label: "Business or organisation name", type: "text" },
+  premisesType: { label: "Type of premises", type: "select", options: ["Office or shop", "Hospitality", "Industrial", "Other", "Not sure"] },
+  commercialRequest: { label: "What do you need?", type: "select", options: ["Routine servicing", "Maintenance", "Inspection", "Fault", "Not sure"] },
+  equipmentType: { label: "Heating or plumbing equipment", type: "select", options: ["Heating system", "Plumbing", "Boiler", "Other", "Not sure"] },
+  multipleEquipment: { label: "Are multiple appliances or systems involved?", type: "select", options: ["Yes", "No", "Not sure"] },
+  equipmentCount: { label: "Approximate number of appliances or systems", type: "text", placeholder: "A number or Not sure" },
+  equipmentNotes: { label: "Equipment or additional premises", type: "textarea" },
+  workType: { label: "What kind of work do you need?", type: "select", options: ["Repair", "Replacement", "New installation", "Upgrade", "Something else", "Not sure"] },
+  faultTiming: { label: "When did the problem start?", type: "select", options: ["Today", "Recently", "For a while", "Not sure"] },
+  stillWorking: { label: "Is the system still working?", type: "select", options: ["Yes", "Partly", "No", "Not sure"] },
+  existingSystem: { label: "Is there an existing system?", type: "select", options: ["Yes", "No", "Not sure"] },
+  additionalWork: { label: "Any additional work needed?", type: "textarea" },
+  workDescription: { label: "Describe the work or problem", type: "textarea", placeholder: "Tell us what you have already noticed or need" },
+  serviceTimeframe: { label: "Preferred timeframe", type: "select", options: ["This week", "This month", "Planning ahead", "Flexible"] },
+  gasSafety: { label: "Do you suspect a gas leak or carbon monoxide danger?", type: "select", options: ["Yes", "No", "Not sure"] },
+  premisesUse: { label: "Property use", type: "select", options: ["Domestic", "Commercial", "Not sure"] },
+  lpgWork: { label: "What LPG work do you need?", type: "select", options: ["Appliance installation", "Servicing", "Repair", "Replacement", "Inspection", "Other", "Not sure"] },
+  lpgEquipment: { label: "LPG appliance or system type", type: "text", placeholder: "If known, describe the equipment" },
   fullName: { label: "Full name", type: "text", placeholder: "Your full name", autoComplete: "name" },
   email: { label: "Email address", type: "email", placeholder: "you@example.com", autoComplete: "email" },
   phone: { label: "Phone number", type: "tel", placeholder: "Best number to call", autoComplete: "tel" },

@@ -1,26 +1,38 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowLeft, ArrowRight, Bath, Check, Flame, ShieldCheck, Star, UploadCloud, Wrench } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Bath, Building2, Check, Flame, ShieldCheck, Star, UploadCloud, Wrench } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import Button from "./ui/button";
 import { brand } from "../data/brand";
-import { defaultQuoteValues, fieldConfig, quoteSteps, quoteTypes } from "../data/quoteWizard";
+import { defaultQuoteValues, fieldConfig, getQuoteSteps, quoteTypes, requiredServiceFields, serviceRequiredFields } from "../data/quoteWizard";
+import { createSubmissionId, isRejectedSubmission } from "../data/bookingSubmission";
 import { createQuote } from "../services/api";
 
 const draftKey = "yellow-ochre-quote-draft";
 const validQuoteTypes = quoteTypes.map((type) => type.id);
 
 const quoteSchema = z.object({
-  quoteType: z.enum(["boiler", "bathroom", "plumbing"], { required_error: "Choose a quote type" }),
+  quoteType: z.enum(["boiler", "bathroom", "plumbing", "commercial_servicing", "repairs_installations", "lpg"], { required_error: "Choose a quote type" }),
   fullName: z.string().min(2, "Add your full name"),
   email: z.string().email("Add a valid email address"),
   phone: z.string().min(7, "Add a phone number"),
   postcode: z.string().min(3, "Add your postcode"),
   address: z.string().min(3, "Add your address"),
   gdprConsent: z.literal(true, { errorMap: () => ({ message: "Please confirm consent before submitting" }) })
-}).passthrough();
+}).passthrough().superRefine((values, context) => {
+  for (const field of requiredServiceFields(values.quoteType, values)) {
+    const value = values[field];
+    const options = fieldConfig[field]?.options;
+    if (typeof value !== "string" || !value.trim() || (options && !options.includes(value)) ||
+        (field === "gasSafety" && value !== "No") ||
+        (field === "equipmentCount" && !/^(?:[1-9]\d*|Not sure)$/i.test(value.trim()))) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: "Please provide a valid answer" });
+    }
+  }
+});
 
 const requiredByStep = {
   personal: ["fullName", "email", "phone", "postcode", "address"],
@@ -37,9 +49,9 @@ const requiredByStep = {
   review: ["gdprConsent"]
 };
 
-function readDraft() {
+function readDraft(type) {
   try {
-    const raw = window.localStorage.getItem(draftKey);
+    const raw = (type && window.localStorage.getItem(`${draftKey}:${type}`)) || window.localStorage.getItem(draftKey);
     return raw ? JSON.parse(raw) : null;
   } catch (error) {
     console.warn("Quote draft could not be read", error);
@@ -50,21 +62,25 @@ function readDraft() {
 function writeDraft(draft) {
   try {
     window.localStorage.setItem(draftKey, JSON.stringify(draft));
+    if (validQuoteTypes.includes(draft.quoteType)) {
+      window.localStorage.setItem(`${draftKey}:${draft.quoteType}`, JSON.stringify(draft));
+    }
   } catch (error) {
     console.warn("Quote draft could not be saved", error);
   }
 }
 
-function clearDraft() {
+function clearDraft(type) {
   try {
+    if (type) window.localStorage.removeItem(`${draftKey}:${type}`);
     window.localStorage.removeItem(draftKey);
   } catch {
     // Storage is optional; the wizard still renders without it.
   }
 }
 
-function clampStep(type, index) {
-  const steps = quoteSteps[type] || [];
+function clampStep(type, index, values = {}) {
+  const steps = getQuoteSteps(type, values);
   if (!steps.length) return 0;
   return Math.min(Math.max(Number(index) || 0, 0), steps.length - 1);
 }
@@ -78,6 +94,9 @@ function needsEmergency(values) {
 }
 
 function smartSuggestion(values) {
+  if (["commercial_servicing", "repairs_installations", "lpg"].includes(values.quoteType)) {
+    return "Share what you already know. The team will review your request and confirm the next steps.";
+  }
   if (values.quoteType === "boiler") {
     if (values.preferredBoilerType === "Combi boiler" || values.boilerType === "Combi") {
       return "A combi boiler survey should focus on hot-water demand, water pressure, flue route, and radiator count.";
@@ -104,6 +123,12 @@ function smartSuggestion(values) {
 }
 
 export default function QuoteWizard() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requestedType = new URLSearchParams(location.search).get("type");
+  const pendingRef = useRef(null);
+  const submittingRef = useRef(false);
+  const completedRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [selectedType, setSelectedType] = useState("");
   const [stepIndex, setStepIndex] = useState(0);
@@ -116,39 +141,52 @@ export default function QuoteWizard() {
   });
 
   const values = form.watch();
-  const steps = selectedType ? quoteSteps[selectedType] : [];
-  const safeStepIndex = selectedType ? clampStep(selectedType, stepIndex) : 0;
+  const steps = getQuoteSteps(selectedType, values);
+  const safeStepIndex = selectedType ? clampStep(selectedType, stepIndex, values) : 0;
   const currentStep = steps[safeStepIndex] || null;
   const progress = selectedType && steps.length ? Math.round(((safeStepIndex + 1) / steps.length) * 100) : 0;
   const emergency = needsEmergency(values);
 
   useEffect(() => {
-    const draft = readDraft();
-    const draftType = validQuoteTypes.includes(draft?.quoteType) ? draft.quoteType : "";
+    const draft = readDraft(requestedType);
+    const requested = validQuoteTypes.includes(requestedType) ? requestedType : "";
+    const draftType = requested || (validQuoteTypes.includes(draft?.quoteType) ? draft.quoteType : "");
+    const matchingDraft = draft?.quoteType === draftType ? draft : null;
 
     if (draftType) {
       setSelectedType(draftType);
-      setStepIndex(clampStep(draftType, draft.stepIndex));
-      form.reset({ ...defaultQuoteValues, ...(draft.values || {}), quoteType: draftType });
+      const restored = { ...defaultQuoteValues, ...(matchingDraft?.values || {}), quoteType: draftType };
+      pendingRef.current = matchingDraft?.pendingSubmission || null;
+      setStepIndex(pendingRef.current ? getQuoteSteps(draftType, restored).length - 1
+        : clampStep(draftType, matchingDraft?.stepIndex || 0, restored));
+      form.reset(restored);
+      setSubmitState(pendingRef.current
+        ? { status: "offline", message: "A previous submission could not be confirmed. Retry the same request or contact us." }
+        : { status: "idle", message: "" });
     } else {
-      form.reset(defaultQuoteValues);
+      setSelectedType("");
+      setStepIndex(0);
+      pendingRef.current = null;
+      form.reset({ ...defaultQuoteValues, ...(draft?.quoteType === "" ? draft.values : {}) });
     }
 
     setHydrated(true);
-  }, [form]);
+  }, [form, requestedType]);
 
   useEffect(() => {
     if (!hydrated) return;
     const subscription = form.watch((currentValues) => {
-      writeDraft({ quoteType: selectedType, stepIndex: clampStep(selectedType, stepIndex), values: currentValues });
+      writeDraft({ quoteType: selectedType, stepIndex: clampStep(selectedType, stepIndex, currentValues), values: currentValues, pendingSubmission: pendingRef.current });
     });
     return () => subscription.unsubscribe();
   }, [form, hydrated, selectedType, stepIndex]);
 
   useEffect(() => {
     if (!hydrated) return;
-    writeDraft({ quoteType: selectedType, stepIndex: clampStep(selectedType, stepIndex), values });
-  }, [hydrated, selectedType, stepIndex, values]);
+    if (submitState.status !== "success") {
+      writeDraft({ quoteType: selectedType, stepIndex: clampStep(selectedType, stepIndex, values), values, pendingSubmission: pendingRef.current });
+    }
+  }, [hydrated, selectedType, stepIndex, values, submitState.status]);
 
   useEffect(() => {
     if (selectedType && safeStepIndex !== stepIndex) {
@@ -158,14 +196,23 @@ export default function QuoteWizard() {
 
   const selectType = (type) => {
     if (!validQuoteTypes.includes(type)) return;
+    const common = Object.fromEntries(["fullName", "email", "phone", "postcode", "address"].map(key => [key, form.getValues(key)]));
+    const next = { ...defaultQuoteValues, ...common, quoteType: type };
+    form.reset(next);
+    pendingRef.current = null;
+    completedRef.current = false;
+    writeDraft({ quoteType: type, stepIndex: 0, values: next });
     setSelectedType(type);
-    form.setValue("quoteType", type, { shouldValidate: true });
     setStepIndex(0);
+    navigate(`/quote?type=${type}`, { replace: true });
   };
 
   const validateStep = async () => {
     if (!currentStep) return false;
-    const fields = requiredByStep[currentStep.id] || currentStep.fields;
+    const serviceFields = requiredServiceFields(selectedType, form.getValues());
+    const fields = serviceRequiredFields[selectedType]
+      ? [...currentStep.fields.filter(field => serviceFields.includes(field)), ...(currentStep.id === "personal" ? requiredByStep.personal : []), ...(currentStep.id === "review" ? ["gdprConsent"] : [])]
+      : requiredByStep[currentStep.id] || currentStep.fields;
     const valid = await form.trigger(fields);
     if (currentStep.id === "fixtures" && !form.getValues("fixtures")?.length) {
       form.setError("fixtures", { type: "manual", message: "Choose at least one fixture or fitting" });
@@ -175,6 +222,10 @@ export default function QuoteWizard() {
   };
 
   const goNext = async () => {
+    if (currentStep?.id === "safety" && values.gasSafety !== "No") {
+      if (!values.gasSafety) await form.trigger("gasSafety");
+      return;
+    }
     const valid = await validateStep();
     if (!valid) return;
     setStepIndex((current) => Math.min(current + 1, Math.max(steps.length - 1, 0)));
@@ -188,37 +239,74 @@ export default function QuoteWizard() {
   };
 
   const submitQuote = async (data) => {
+    if (submittingRef.current || completedRef.current || submitState.status === "success") return;
+    if (data.quoteType === "lpg" && data.gasSafety !== "No") return;
+    submittingRef.current = true;
     setSubmitState({ status: "saving", message: "Submitting quote request..." });
-    const payload = {
-      quoteType: data.quoteType,
-      customer: {
-        name: data.fullName,
-        email: data.email,
-        phone: data.phone
-      },
-      postcode: data.postcode,
-      address: data.address,
-      details: data,
-      emergencyFlag: needsEmergency(data),
-      consent: data.gdprConsent
-    };
-
     try {
+      const activeFields = new Set(["quoteType", "fullName", "email", "phone", "postcode", "address", "gdprConsent",
+        ...getQuoteSteps(data.quoteType, data).flatMap(step => step.fields)]);
+      const details = Object.fromEntries(Object.entries(data).filter(([key]) => activeFields.has(key)));
+      const payload = pendingRef.current || {
+        submissionId: createSubmissionId(),
+        quoteType: data.quoteType,
+        customer: { name: data.fullName, email: data.email, phone: data.phone },
+        postcode: data.postcode, address: data.address, details,
+        emergencyFlag: needsEmergency(details), consent: data.gdprConsent
+      };
+      pendingRef.current = payload;
+      writeDraft({ quoteType: selectedType, stepIndex: safeStepIndex, values: data, pendingSubmission: payload });
       const response = await createQuote(payload);
-      clearDraft();
-      setSubmitState({ status: "success", message: `Quote request ${response.publicId || "received"} is ready. We will respond as soon as possible.` });
-    } catch {
-      writeDraft({ quoteType: selectedType, stepIndex, values: data, pendingSubmit: true });
-      setSubmitState({ status: "offline", message: "Saved offline on this device. Please call now if this is urgent." });
+      if (!response?.publicId || response.quote?.publicId !== response.publicId) throw new Error("Confirmation missing");
+      completedRef.current = true;
+      pendingRef.current = null;
+      clearDraft(selectedType);
+      setSubmitState({ status: "success", message: `Quote request ${response.publicId} received. The team will review it.` });
+    } catch (error) {
+      if (isRejectedSubmission(error)) {
+        pendingRef.current = null;
+        writeDraft({ quoteType: selectedType, stepIndex: safeStepIndex, values: data });
+        setSubmitState({ status: "error", message: error.response?.data?.message || "Your request was not accepted. Check your details and try again." });
+      } else {
+        setSubmitState({ status: "offline", message: "We could not confirm receipt. Retry the same request or contact us before starting another." });
+      }
+    } finally {
+      submittingRef.current = false;
     }
   };
 
   const resetWizard = () => {
-    clearDraft();
+    if (submittingRef.current) return;
+    if (pendingRef.current && !window.confirm("The earlier request may have been received. Start a new request anyway?")) return;
+    pendingRef.current = null;
+    completedRef.current = false;
+    clearDraft(selectedType);
     setSelectedType("");
     setStepIndex(0);
     form.reset(defaultQuoteValues);
     setSubmitState({ status: "idle", message: "" });
+    navigate("/quote", { replace: true });
+  };
+
+  const changeService = () => {
+    if (pendingRef.current) return;
+    const common = Object.fromEntries(["fullName", "email", "phone", "postcode", "address"].map(key => [key, form.getValues(key)]));
+    const next = { ...defaultQuoteValues, ...common };
+    clearDraft(selectedType);
+    completedRef.current = false;
+    form.reset(next);
+    writeDraft({ quoteType: "", values: next, stepIndex: 0 });
+    setSelectedType("");
+    setStepIndex(0);
+    setSubmitState({ status: "idle", message: "" });
+    navigate("/quote", { replace: true });
+  };
+
+  const handleInvalid = errors => {
+    const field = Object.keys(errors)[0];
+    const index = steps.findIndex(step => step.fields.includes(field));
+    if (index >= 0) setStepIndex(index);
+    setSubmitState({ status: "error", message: "Please complete the highlighted fields before submitting." });
   };
 
   if (!hydrated) {
@@ -262,7 +350,8 @@ export default function QuoteWizard() {
               <Button type="button" onClick={resetWizard}>Restart quote</Button>
             </div>
           ) : (
-            <form onSubmit={form.handleSubmit(submitQuote)}>
+            <form onSubmit={form.handleSubmit(submitQuote, handleInvalid)}>
+              {submitState.status === "error" && <p className="form-error" role="alert">{submitState.message}</p>}
               <QuoteStepper steps={steps} stepIndex={safeStepIndex} progress={progress} />
               <AnimatePresence mode="wait">
                 <motion.div
@@ -275,25 +364,40 @@ export default function QuoteWizard() {
                   {currentStep.id === "review" ? (
                     <ReviewStep values={values} form={form} submitState={submitState} />
                   ) : (
-                    <StepFields step={currentStep} form={form} values={values} />
+                    <>
+                      <StepFields step={currentStep} form={form} values={values} />
+                      {currentStep.id === "safety" && values.gasSafety && values.gasSafety !== "No" && (
+                        <div className="safety-notice" role="alert">
+                          <AlertTriangle aria-hidden="true" />
+                          <div><strong>Safety comes first</strong>
+                            <p>Leave the affected area. Call your LPG supplier’s emergency number from a safe place, or the National Gas Emergency Service on {brand.gasEmergencyDisplay} for mains gas. Call 999 for immediate danger. Do not inspect or repair the equipment.</p>
+                            <p>This quotation cannot continue while danger is suspected. A quotation request does not contact emergency services.</p>
+                            <Link to="/#services">Exit quotation</Link>
+                          </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </motion.div>
               </AnimatePresence>
               <div className="quote-mobile-actions">
-                <Button type="button" variant="outline" onClick={goBack} disabled={safeStepIndex === 0}>
+                <Button type="button" variant="outline" onClick={goBack} disabled={safeStepIndex === 0 || Boolean(pendingRef.current)}>
                   <ArrowLeft size={18} aria-hidden="true" /> Previous
                 </Button>
                 {currentStep.id === "review" ? (
-                  <Button type="submit" disabled={submitState.status === "saving"} className="quote-submit-button">
-                    Submit quote
+                  <Button type="submit" disabled={submitState.status === "saving" || submitState.status === "success"} className="quote-submit-button">
+                    {submitState.status === "saving" ? "Submitting…" : pendingRef.current ? "Retry same request" : "Submit quote"}
                   </Button>
-                ) : (
+                ) : currentStep.id === "safety" && values.gasSafety && values.gasSafety !== "No" ? null : (
                   <Button type="button" onClick={goNext} className="quote-submit-button">
                     Next <ArrowRight size={18} aria-hidden="true" />
                   </Button>
                 )}
-                <Button type="button" variant="outline" onClick={resetWizard}>
+                <Button type="button" variant="outline" onClick={resetWizard} disabled={submitState.status === "saving"}>
                   Restart
+                </Button>
+                <Button type="button" variant="outline" onClick={changeService} disabled={Boolean(pendingRef.current)}>
+                  Change service
                 </Button>
               </div>
             </form>
@@ -314,8 +418,8 @@ function QuoteHero() {
     >
       <div>
         <span className="eyebrow">Premium installation quotes</span>
-        <h1>Get a Fast & Professional Installation Quote</h1>
-        <p>Answer a few quick questions and receive a tailored quote from our experienced engineers.</p>
+        <h1>Request a heating or plumbing quote</h1>
+        <p>Tell us what you need. Our team will review your request and confirm the next steps.</p>
         <div className="quote-hero-badges">
           <span><ShieldCheck size={16} aria-hidden="true" /> Gas Safe branding</span>
           <span><Star size={16} aria-hidden="true" /> 5-star Google reviews</span>
@@ -331,10 +435,10 @@ function QuoteTypeSelection({ selectedType, onSelect }) {
     <div>
       <span className="eyebrow">Step 1</span>
       <h2>What do you need help with?</h2>
-      <p className="quote-muted">Choose one installation route. Your progress will auto-save on this device.</p>
+      <p className="quote-muted">Choose a service. Your progress will auto-save on this device.</p>
       <div className="quote-type-grid">
         {quoteTypes.map((type) => {
-          const Icon = type.id === "boiler" ? Flame : type.id === "bathroom" ? Bath : Wrench;
+          const Icon = type.id === "boiler" || type.id === "lpg" ? Flame : type.id === "bathroom" ? Bath : type.id === "commercial_servicing" ? Building2 : Wrench;
           return (
             <motion.button
               type="button"
@@ -448,8 +552,9 @@ function QuoteField({ name, config, form }) {
 }
 
 function ReviewStep({ values, form, submitState }) {
+  const activeFields = new Set(["quoteType", ...getQuoteSteps(values.quoteType, values).flatMap(step => step.fields)]);
   const visibleEntries = Object.entries(values).filter(([key, value]) => {
-    if (key === "gdprConsent") return false;
+    if (key === "gdprConsent" || !activeFields.has(key)) return false;
     if (Array.isArray(value)) return value.length;
     return Boolean(value);
   });
@@ -457,12 +562,13 @@ function ReviewStep({ values, form, submitState }) {
   return (
     <div className="quote-step-content">
       <h2>Review and submit</h2>
-      <p className="quote-muted">Estimated response time: usually within 1 working day. Emergency requests should call now.</p>
+      <p className="quote-muted">Check your details before sending. The team will review your request and contact you about next steps.</p>
       <div className="quote-summary-grid">
         {visibleEntries.map(([key, value]) => (
           <div key={key}>
             <strong>{fieldConfig[key]?.label || key}</strong>
-            <span>{Array.isArray(value) ? value.join(", ") : String(value)}</span>
+            <span>{key === "quoteType" ? quoteTypes.find(type => type.id === value)?.title
+              : Array.isArray(value) ? value.join(", ") : String(value)}</span>
           </div>
         ))}
       </div>
@@ -477,6 +583,12 @@ function ReviewStep({ values, form, submitState }) {
 }
 
 function QuoteSidebar({ values, selectedType }) {
+  if (["commercial_servicing", "repairs_installations", "lpg"].includes(selectedType)) {
+    return <aside className="quote-sidebar">
+      <section><h2>What happens next</h2><p>The team will review your request and confirm whether they can help and what information is needed next.</p></section>
+      <section><h2>Need urgent help?</h2><p>For immediate danger, leave the affected area and call 999. For a suspected gas leak, contact your gas supplier’s emergency service from a safe place.</p></section>
+    </aside>;
+  }
   return (
     <aside className="quote-sidebar">
       <section>

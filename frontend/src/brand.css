@@ -130,6 +130,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .service-card:hover { border-color: var(--blue-accent); }
 .service-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 10px; background: var(--blue-light); color: var(--blue); }
 .service-card h3 { margin: 0; font-size: 1.12rem; font-weight: 800; }
+.service-card-image { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
 .service-card p { margin: 0; font-size: .92rem; line-height: 1.55; }
 .card-link { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 5px; color: var(--blue); font-size: .86rem; font-weight: 800; }
 .about-section, .areas-section { border-top: 1px solid var(--line); }
