@@ -3,13 +3,17 @@ import { ArrowRight, Bath, CheckCircle, Droplets, Flame, Heater, MapPin, Phone, 
 import IssuePicker from "../components/IssuePicker";
 import TrustPanel from "../components/TrustPanel";
 import { brand, locationPages, reviews } from "../data/brand";
+import { quoteTypes } from "../data/quoteWizard";
 
 const serviceCards = [
   { title: "Boiler installation", description: "Explore options for a new boiler or a replacement system.", icon: Flame, to: "/quote" },
   { title: "Bathroom installation", description: "Plan your bathroom installation with a tailored quote.", icon: Bath, to: "/quote" },
   { title: "General plumbing", description: "Get help with leaks, pipework, taps and blocked drains.", icon: Droplets, to: "/assistant/not-sure" },
   { title: "Heating services", description: "Request help with radiators, heating and boiler problems.", icon: Heater, to: "/assistant/no-heating" },
-  { title: "Emergency help", description: "Tell us about an urgent plumbing or heating issue.", icon: Wrench, to: "/assistant/emergency" }
+  { title: "Emergency help", description: "Tell us about an urgent plumbing or heating issue.", icon: Wrench, to: "/assistant/emergency" },
+  ...quoteTypes.filter(type => ["commercial_servicing", "repairs_installations", "lpg"].includes(type.id))
+    .map(type => ({ title: type.title, description: type.summary, icon: Wrench,
+      image: type.image, alt: type.imageAlt, to: `/quote?type=${type.id}` }))
 ];
 
 export default function HomePage() {
@@ -39,11 +43,12 @@ export default function HomePage() {
           <p>Choose a service to request a quote or tell us what needs attention.</p>
         </div>
         <div className="service-cards">
-          {serviceCards.map(({ title, description, icon: Icon, to }) => (
+          {serviceCards.map(({ title, description, icon: Icon, to, image, alt }) => (
             <Link className="service-card" key={title} to={to}>
+              {image && <img className="service-card-image" src={image} alt={alt || ""} />}
               <span className="service-icon"><Icon size={24} /></span>
               <h3>{title}</h3><p>{description}</p>
-              <span className="card-link">Find out more <ArrowRight size={16} /></span>
+              <span className="card-link">{image ? "Request a quote" : "Find out more"} <ArrowRight size={16} /></span>
             </Link>
           ))}
         </div>

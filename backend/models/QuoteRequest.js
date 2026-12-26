@@ -1,9 +1,10 @@
 const mongoose = require("mongoose");
+const { quoteTypes, validateServiceDetails } = require("../data/quoteServiceRules");
 
 const quoteRequestSchema = new mongoose.Schema(
   {
     publicId: { type: String, unique: true, index: true },
-    quoteType: { type: String, enum: ["boiler", "bathroom", "plumbing"], required: true, index: true },
+    quoteType: { type: String, enum: quoteTypes, required: true, index: true },
     customer: {
       name: { type: String, required: true },
       email: { type: String, required: true },
@@ -11,7 +12,13 @@ const quoteRequestSchema = new mongoose.Schema(
     },
     postcode: { type: String, required: true, index: true },
     address: { type: String, required: true },
-    details: { type: mongoose.Schema.Types.Mixed, default: {} },
+    details: {
+      type: mongoose.Schema.Types.Mixed, default: {},
+      validate: {
+        validator(value) { return !validateServiceDetails(this.quoteType, value); },
+        message: "Missing or invalid service details"
+      }
+    },
     emergencyFlag: { type: Boolean, default: false, index: true },
     status: { type: String, default: "New quote request", index: true },
     consent: { type: Boolean, required: true },

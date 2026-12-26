@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#244a65"/><stop offset="1" stop-color="#91afbd"/></linearGradient>
+    <linearGradient id="tank" x2="0" y2="1"><stop stop-color="#f0f5f5"/><stop offset=".55" stop-color="#c8d9df"/><stop offset="1" stop-color="#7795a5"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h640v360H0z"/>
+  <path d="M0 185 76 113l77 72v75H0zm143-19 80-54 92 54v94H143zm351-14h146v108H494z" fill="#45697e"/>
+  <g fill="#7d9bab"><path d="M29 185h26v38H29zm53 0h26v38H82zm91-15h29v38h-29zm48 0h29v38h-29zm302 0h32v38h-32zm49 0h32v38h-32z"/></g>
+  <path d="M0 258h640v102H0z" fill="#18374b"/>
+  <g stroke="#244659" stroke-width="4">
+    <path d="M184 259v31h37v-31m193 0v31h37v-31" fill="#6a899a"/>
+    <rect x="109" y="151" width="422" height="119" rx="59" fill="url(#tank)"/>
+    <path d="M184 154c-34 27-34 87 0 113m273-113c34 27 34 87 0 113" fill="none" stroke="#8ea9b6"/>
+    <path d="M286 151v-19q0-9 9-9h44q9 0 9 9v19" fill="#7899aa"/>
+    <path d="M302 124v-9h29v9" fill="#d5a12b"/>
+  </g>
+  <path d="M216 172h213" stroke="#fff" opacity=".55" stroke-width="5" stroke-linecap="round"/>
+  <rect x="278" y="199" width="85" height="27" rx="5" fill="#244a65"/>
+  <text x="320" y="218" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#fff">LPG</text>
+</svg>
