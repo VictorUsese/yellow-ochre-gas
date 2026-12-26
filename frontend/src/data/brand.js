@@ -53,14 +53,16 @@ export const reviews = [
 ];
 
 export const issueOptions = [
-  { id: "water-leak", label: "Water leak", hint: "Water is leaking, dripping, or spreading" },
-  { id: "no-heating", label: "No heating", hint: "Your home or workplace is cold" },
-  { id: "boiler-problem", label: "Boiler problem", hint: "Fault, pressure, hot water, or error code" },
-  { id: "blocked-drain", label: "Blocked drain", hint: "Sink, toilet, bath, or outside drain" },
-  { id: "radiator-problem", label: "Radiator problem", hint: "Cold spots, leaks, or noisy radiators" },
-  { id: "new-installation", label: "New installation", hint: "Boiler, heating, bathroom, or pipework" },
-  { id: "annual-service", label: "Annual service", hint: "Boiler service or safety check" },
-  { id: "not-sure", label: "Not sure", hint: "Answer simple questions and we will guide you" }
+  { id: "water-leak", label: "Plumbing Leaks & Repairs", hint: "Leaks, drips or damaged pipework" },
+  { id: "no-heating", label: "Central Heating Faults", hint: "Heating that is cold or keeps switching off" },
+  { id: "boiler-problem", label: "Boiler Breakdowns & Repairs", hint: "No hot water, unusual noises or an error message" },
+  { id: "blocked-drain", label: "Drainage & Blockages", hint: "Blocked sinks, toilets or outside drains" },
+  { id: "radiator-problem", label: "Radiator Faults & Repairs", hint: "Cold, leaking or noisy radiators" },
+  { id: "new-installation", label: "Plumbing & Heating Installations", hint: "Plan a new boiler, heating or plumbing installation" },
+  { id: "annual-service", label: "Annual Boiler Servicing", hint: "Arrange a routine boiler service" },
+  { id: "commercial-servicing", label: "Commercial Servicing", hint: "Servicing enquiries for business premises" },
+  { id: "repairs-installation", label: "Repairs & Installation", hint: "Tell us what needs repairing or installing" },
+  { id: "lpg-domestic-commercial", label: "LPG – Domestic & Commercial", hint: "Enquire about LPG work at a home or business" }
 ];
 
 export const locationPages = [

@@ -396,6 +396,15 @@ h3 {
   text-decoration: none;
 }
 
+.issue-card svg {
+  flex-shrink: 0;
+}
+
+.issue-card > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .issue-card:hover,
 .issue-card:focus-visible,
 .choice-button:hover,

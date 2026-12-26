@@ -38,3 +38,23 @@ test("required quotation fields remain required", () => {
     assert.equal(error?.errors[field]?.kind, "required", field);
   }
 });
+
+test("quotation submission preserves each supported category", async t => {
+  const { createQuote } = require("../controllers/quoteController");
+  t.mock.method(QuoteRequest, "create", async values => {
+    const quote = new QuoteRequest({ ...values, publicId: "TEST-QUOTE" });
+    assert.equal(quote.validateSync(), undefined);
+    return quote;
+  });
+  for (const quoteType of ["boiler", "bathroom", "plumbing"]) {
+    const result = {};
+    const res = {
+      status(code) { result.status = code; return this; },
+      json(body) { result.body = body; return this; },
+    };
+    await createQuote({ body: validQuote(quoteType) }, res, error => { result.error = error; });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 201);
+    assert.equal(result.body.quote.quoteType, quoteType);
+  }
+});

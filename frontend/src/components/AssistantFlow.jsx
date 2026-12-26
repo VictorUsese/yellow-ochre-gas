@@ -1,46 +1,44 @@
 import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle, Phone } from "lucide-react";
-import { getAssistantFlow } from "../data/assistantFlows";
+import { getAssistantFlow, getSafetyAction, removeHiddenAnswers } from "../data/assistantFlows";
 import { brand } from "../data/brand";
 import { createBooking } from "../services/api";
 import { clearPendingBooking, createSubmissionId, isRejectedSubmission, readPendingBooking, savePendingBooking } from "../data/bookingSubmission";
 import BookingSummary from "./BookingSummary";
 
-function shouldShowSafety(step, value) {
-  return step.safety && (value === "Yes" || value === "Not sure");
+export default function AssistantFlow({ issueId }) {
+  return <AssistantFlowContent key={issueId} issueId={issueId} />;
 }
 
-export default function AssistantFlow({ issueId }) {
+function AssistantFlowContent({ issueId }) {
   const navigate = useNavigate();
-  const flow = useMemo(() => getAssistantFlow(issueId), [issueId]);
   const [pending, setPending] = useState(() => readPendingBooking(issueId));
   const [savedLocally, setSavedLocally] = useState(Boolean(pending));
   const [startingNew, setStartingNew] = useState(false);
   const pendingRef = useRef(pending);
   const submittingRef = useRef(false);
-  const [stepIndex, setStepIndex] = useState(() => pending ? flow.length - 1 : 0);
   const [answers, setAnswers] = useState(() => pending?.answers || {});
+  const flow = useMemo(() => getAssistantFlow(issueId, answers), [issueId, answers]);
+  const [stepIndex, setStepIndex] = useState(() => pending ? flow.length - 1 : 0);
   const [error, setError] = useState(() => pending ? "A previous submission could not be confirmed. Retry the same request or call us." : "");
   const [saving, setSaving] = useState(false);
   const step = flow[stepIndex];
+  const safetyAction = getSafetyAction(step, answers[step.key]);
   const progress = Math.round(((stepIndex + 1) / flow.length) * 100);
 
   const updateAnswer = (key, value) => {
-    const next = { ...answers, [key]: value };
-    if (key === "gasSmell" && (value === "Yes" || value === "Not sure")) {
-      next.urgency = "Emergency";
-    }
-    setAnswers(next);
+    setAnswers(current => removeHiddenAnswers(issueId, { ...current, [key]: value }));
     setError("");
   };
 
   const nextStep = () => {
-    if (step.required && !answers[step.key]) {
-      setError("Please add this detail before continuing.");
+    if (safetyAction === "stop") return;
+    if (step.required && !String(answers[step.key] || "").trim()) {
+      setError(step.type === "choice" ? "Please choose an answer to continue." : "Please add this detail before continuing.");
       return;
     }
-    if (step.type === "contact" && (!answers.name || !answers.phone)) {
+    if (step.type === "contact" && (!answers.name?.trim() || !answers.phone?.trim())) {
       setError("Please add a name and phone number so we can reply.");
       return;
     }
@@ -59,6 +57,7 @@ export default function AssistantFlow({ issueId }) {
     setPending(null);
     setSavedLocally(false);
     setStartingNew(false);
+    setAnswers({});
     setError("");
     setStepIndex(0);
     window.scrollTo(0, 0);
@@ -66,6 +65,14 @@ export default function AssistantFlow({ issueId }) {
 
   const confirmBooking = async () => {
     if (submittingRef.current) return;
+    const submittedAnswers = pendingRef.current?.answers || answers;
+    const unsafeIndex = getAssistantFlow(issueId, submittedAnswers)
+      .findIndex(item => getSafetyAction(item, submittedAnswers[item.key]) === "stop");
+    if (unsafeIndex !== -1) {
+      setError("For your safety, this enquiry cannot be submitted.");
+      setStepIndex(unsafeIndex);
+      return;
+    }
     submittingRef.current = true;
     setSaving(true);
     setError("");
@@ -117,7 +124,8 @@ export default function AssistantFlow({ issueId }) {
       <div className="step-panel">
         <div className="step-meta">
           <span>Step {stepIndex + 1} of {flow.length}</span>
-          <div className="progress-track" aria-label={`${progress}% complete`}>
+          <div className="progress-track" role="progressbar" aria-label="Request progress"
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
             <span style={{ width: `${progress}%` }} />
           </div>
         </div>
@@ -142,17 +150,22 @@ export default function AssistantFlow({ issueId }) {
           <>
             <h1 id="assistant-title">{step.title}</h1>
             <p className="step-help">{step.help}</p>
-            {shouldShowSafety(step, answers[step.key]) && <GasSafetyNotice />}
+            {safetyAction !== "none" && <SafetyNotice kind={step.safety} stopping={safetyAction === "stop"} />}
             {error && <p className="form-error" role="alert">{error}</p>}
-            <StepInput step={step} answers={answers} onChange={updateAnswer} onNext={nextStep} />
+            <StepInput step={step} answers={answers} onChange={updateAnswer} />
             <div className="step-actions">
-              <button className="secondary-button" type="button" onClick={backStep} disabled={stepIndex === 0}>
-                <ArrowLeft size={18} aria-hidden="true" />
-                Back
-              </button>
-            {(step.type !== "choice" || shouldShowSafety(step, answers[step.key])) && (
+              {stepIndex > 0 ? (
+                <button className="secondary-button" type="button" onClick={backStep}>
+                  <ArrowLeft size={18} aria-hidden="true" /> Back
+                </button>
+              ) : safetyAction !== "stop" ? (
+                <Link className="secondary-button" to="/"><ArrowLeft size={18} aria-hidden="true" /> Back to Quick Issues</Link>
+              ) : null}
+              {safetyAction === "stop" ? (
+                <Link className="secondary-button" to="/">Exit enquiry</Link>
+              ) : (
                 <button className="primary-button" type="button" onClick={nextStep}>
-                  Next
+                  {safetyAction === "acknowledge" ? "I’m somewhere safe — Continue" : "Continue"}
                   <ArrowRight size={18} aria-hidden="true" />
                 </button>
               )}
@@ -162,19 +175,23 @@ export default function AssistantFlow({ issueId }) {
       </div>
 
       <aside className="support-panel">
+        {safetyAction === "stop" ? (
+          <><h2>Safety comes first</h2><p>You do not need to finish this form. An enquiry does not contact emergency services.</p></>
+        ) : <>
         <h2>Can I call someone now?</h2>
-        <p>Yes. Call Essex Heating Services on <strong>{brand.phoneDisplay}</strong>. If you smell gas or suspect carbon monoxide, leave the property and call <strong>{brand.gasEmergencyDisplay}</strong>.</p>
+        <p>Call Essex Heating Services on <strong>{brand.phoneDisplay}</strong>. If you suspect a gas leak, leave the area and call {issueId === "lpg-domestic-commercial" ? "your LPG supplier’s emergency number" : <>the National Gas Emergency Service on <strong>{brand.gasEmergencyDisplay}</strong> for mains gas</>}.</p>
         <a className="call-action wide" href={`tel:${brand.phoneTel}`}>
           <Phone size={18} aria-hidden="true" />
           Call now
         </a>
         <p className="small-note">No forced account. We only ask what helps the engineer respond properly.</p>
+        </>}
       </aside>
     </section>
   );
 }
 
-function StepInput({ step, answers, onChange, onNext }) {
+function StepInput({ step, answers, onChange }) {
   const value = answers[step.key] || "";
 
   if (step.type === "choice") {
@@ -185,14 +202,10 @@ function StepInput({ step, answers, onChange, onNext }) {
             key={choice}
             className={value === choice ? "choice-button selected" : "choice-button"}
             type="button"
-            onClick={() => {
-              onChange(step.key, choice);
-              if (!(step.safety && (choice === "Yes" || choice === "Not sure"))) {
-                setTimeout(onNext, 80);
-              }
-            }}
+            aria-pressed={value === choice}
+            onClick={() => onChange(step.key, choice)}
           >
-            {choice}
+            {step.labels?.[choice] || choice}
           </button>
         ))}
       </div>
@@ -245,13 +258,18 @@ function StepInput({ step, answers, onChange, onNext }) {
   );
 }
 
-function GasSafetyNotice() {
+function SafetyNotice({ kind, stopping }) {
   return (
     <div className="safety-notice" role="alert">
       <AlertTriangle size={22} aria-hidden="true" />
       <div>
-        <strong>Gas safety guidance</strong>
-        <p>Leave the property, avoid flames and electrical switches, and call the National Gas Emergency Service on <a href={`tel:${brand.gasEmergencyTel}`}>{brand.gasEmergencyDisplay}</a>. Do not try to repair a boiler or gas appliance yourself.</p>
+        <strong>{kind === "gas" || kind === "lpg" ? "Gas safety guidance" : stopping ? "Immediate safety guidance" : "Safety precaution"}</strong>
+        {kind === "lpg" && <p>Leave the affected area and call your LPG supplier’s emergency number from a safe place. Call 999 if there is immediate danger. Do not inspect or repair the equipment.</p>}
+        {kind === "gas" && <p>Leave the property, avoid flames and electrical switches, and call the National Gas Emergency Service on <a href={`tel:${brand.gasEmergencyTel}`}>{brand.gasEmergencyDisplay}</a> for mains gas. For LPG, call your supplier’s emergency number. Call 999 for immediate danger. Do not inspect or repair the equipment.</p>}
+        {kind === "danger" && <p>Leave the affected area and call 999 if someone is in immediate danger. Do not wait for a service enquiry.</p>}
+        {kind === "electrical" && <p>Stay away from wet electrical equipment and do not touch or inspect it. Call 999 if there is immediate danger. Continue only from a safe place.</p>}
+        {kind === "waste" && <p>Keep away from overflowing waste water. Continue only from a safe place, or contact a qualified professional if you are unsure how to stay safe.</p>}
+        {stopping && <p>For your safety, this enquiry cannot continue. Contact the appropriate emergency service from a safe place. Completing a form will not summon emergency help.</p>}
       </div>
     </div>
   );
@@ -260,7 +278,7 @@ function GasSafetyNotice() {
 function ReviewStep({ step, issueId, answers, saving, pending, savedLocally, error, startingNew, onStartNew, onCancelNew, onConfirmNew, onBack, onConfirm }) {
   return (
     <>
-      <h1>{step.title}</h1>
+      <h1 id="assistant-title">{step.title}</h1>
       <p className="step-help">{step.help}</p>
       <BookingSummary booking={{ issueId, answers }} />
       {error && <p className="form-error" role="alert">{error}</p>}
