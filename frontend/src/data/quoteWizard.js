@@ -23,17 +23,17 @@ export const quoteTypes = [
   {
     id: "commercial_servicing", title: "Commercial Servicing", eyebrow: "Business premises",
     summary: "Request heating and plumbing servicing for business premises.",
-    image: "/images/commercial-servicing.svg", imageAlt: "Illustration of commercial heating plant equipment"
+    image: "/images/commercial-servicing.jpg", imageAlt: "Illustration of commercial heating plant equipment"
   },
   {
     id: "repairs_installations", title: "Repairs & Installations", eyebrow: "Heating & plumbing",
     summary: "Tell us about a repair, replacement, installation or upgrade.",
-    image: "/images/repairs-installations.svg", imageAlt: "Illustration of plumbing pipework and a repair tool"
+    image: "/images/repairs-installations.jpg", imageAlt: "Illustration of plumbing pipework and a repair tool"
   },
   {
     id: "lpg", title: "LPG – Domestic & Commercial", eyebrow: "LPG enquiries",
     summary: "Request an assessment of LPG servicing, repairs or installation work.",
-    image: "/images/lpg.svg", imageAlt: "Illustration of an outdoor LPG storage tank"
+    image: "/images/lpg.jpg", imageAlt: "Illustration of an outdoor LPG storage tank"
   }
 ];
 
