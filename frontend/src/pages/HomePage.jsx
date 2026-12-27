@@ -1,9 +1,15 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, Bath, CheckCircle, Droplets, Flame, Heater, MapPin, Phone, Star, Wrench } from "lucide-react";
+import { ArrowRight, Bath, CheckCircle, Droplets, Flame, Heater, MapPin, Phone, Star, Wrench, LucideShieldBan, LucideTableColumnsSplit, MapPinCheckIcon } from "lucide-react";
 import IssuePicker from "../components/IssuePicker";
 import TrustPanel from "../components/TrustPanel";
 import { brand, locationPages, reviews } from "../data/brand";
 import { quoteTypes } from "../data/quoteWizard";
+
+const serviceIcons = {
+  commercial_servicing: LucideShieldBan,
+  repairs_installations: LucideTableColumnsSplit,
+  lpg: MapPinCheckIcon,
+};
 
 const serviceCards = [
   { title: "Boiler installation", description: "Explore options for a new boiler or a replacement system.", icon: Flame, to: "/quote" },
@@ -11,9 +17,15 @@ const serviceCards = [
   { title: "General plumbing", description: "Get help with leaks, pipework, taps and blocked drains.", icon: Droplets, to: "/assistant/not-sure" },
   { title: "Heating services", description: "Request help with radiators, heating and boiler problems.", icon: Heater, to: "/assistant/no-heating" },
   { title: "Emergency help", description: "Tell us about an urgent plumbing or heating issue.", icon: Wrench, to: "/assistant/emergency" },
-  ...quoteTypes.filter(type => ["commercial_servicing", "repairs_installations", "lpg"].includes(type.id))
-    .map(type => ({ title: type.title, description: type.summary, icon: Wrench,
-      image: type.image, alt: type.imageAlt, to: `/quote?type=${type.id}` }))
+  ...quoteTypes
+    .filter(type => Object.hasOwn(serviceIcons, type.id))
+    .map(type => ({
+        title: type.title,
+        description: type.summary,
+        icon: serviceIcons[type.id],
+        alt: type.imageAlt,
+        to: `/quote?type=${type.id}`,
+    }))
 ];
 
 export default function HomePage() {
