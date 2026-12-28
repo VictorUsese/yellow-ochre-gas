@@ -23,7 +23,8 @@ function setup(t) {
   const query = value => ({ populate: async () => value() });
   t.mock.method(Job, "findOne", ({ booking }) => query(() => exists && booking === bookingId ? populated() : null));
   t.mock.method(Engineer, "findById", async id => engineers.get(id) || null);
-  t.mock.method(Booking, "updateOne", async () => ({ modifiedCount: 1 }));
+  t.mock.method(Booking, "findOneAndUpdate", async () => ({ _id: bookingId }));
+  t.mock.method(Job, "updateOne", async () => ({ matchedCount: 1 }));
   t.mock.method(Job, "findOneAndUpdate", (filter, { $set }) => query(() => {
     if (filter._id !== state._id || filter.engineer !== state.engineer || filter.status !== state.status) return null;
     Object.assign(state, $set);
@@ -89,11 +90,21 @@ test("rejected reassignment preserves the existing engineer and status", async t
   assert.equal(db.writes(), 0);
 });
 
-test("a secondary booking status failure does not misreport a persisted assignment", async t => {
+test("a booking status failure reports pending confirmation and can be retried", async t => {
   const db = setup(t);
-  t.mock.method(Booking, "updateOne", async () => { throw new Error("Write failed"); });
-  t.mock.method(console, "warn", () => {});
-  assert.equal((await assign()).status, 200);
+  t.mock.method(Booking, "findOneAndUpdate", async () => { throw new Error("Write failed"); });
+  assert.equal((await assign()).status, 503);
   assert.equal(db.state.engineer, engineerId);
   assert.equal(db.state.status, "Engineer assigned");
+});
+
+test("reassignment preserves progress and notes", async t => {
+  const db = setup(t);
+  db.engineers.set("555555555555555555555555", { _id: "555555555555555555555555", active: true });
+  db.state.engineer = engineerId;
+  db.state.status = "Complete";
+  db.state.notes = [{ body: "Existing note" }];
+  assert.equal((await assign(bookingId, { engineerId: "555555555555555555555555" })).status, 200);
+  assert.equal(db.state.status, "Complete");
+  assert.equal(db.state.notes[0].body, "Existing note");
 });

@@ -6,6 +6,7 @@ const jobSchema = new mongoose.Schema(
     engineer: { type: mongoose.Schema.Types.ObjectId, ref: "Engineer" },
     scheduledAt: Date,
     status: { type: String, default: "Unassigned", index: true },
+    bookingStatusSynced: { type: Boolean, index: true },
     notes: [
       {
         body: String,

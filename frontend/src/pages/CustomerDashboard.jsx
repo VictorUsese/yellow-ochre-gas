@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { CalendarClock, FileText, RotateCcw } from "lucide-react";
 import { JobCard, EmptyState } from "../components/DashboardList";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createSubmissionId } from "../data/bookingSubmission";
 import { useAuth } from "../context/AuthContext";
 import { getCustomerReceipt, getMyCustomerBookings, rebookCustomerService, reportCustomerIssue } from "../services/api";
 
@@ -9,6 +10,14 @@ export default function CustomerDashboard() {
   const { token } = useAuth();
   const [bookings, setBookings] = useState([]);
   const [status, setStatus] = useState({ loading: true, message: "" });
+  const submitting = useRef(false);
+  const submissionIds = useRef(new Map());
+  const [busy, setBusy] = useState(false);
+
+  function submissionFor(key) {
+    if (!submissionIds.current.has(key)) submissionIds.current.set(key, createSubmissionId());
+    return submissionIds.current.get(key);
+  }
 
   useEffect(() => {
     let active = true;
@@ -32,24 +41,38 @@ export default function CustomerDashboard() {
   }, [token]);
 
   const handleRebook = async (bookingId) => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
     setStatus({ loading: false, message: "Sending rebook request..." });
     try {
-      const booking = await rebookCustomerService(token, bookingId);
-      setBookings((current) => [booking, ...current]);
+      const booking = await rebookCustomerService(token, bookingId, { submissionId: submissionFor(bookingId) });
+      submissionIds.current.delete(bookingId);
+      setBookings((current) => [booking, ...current.filter(item => item._id !== booking._id)]);
       setStatus({ loading: false, message: "Rebook request sent. We will contact you to confirm." });
     } catch {
-      setStatus({ loading: false, message: "Rebook could not be sent online. Please call now if you need help." });
+      setStatus({ loading: false, message: "Rebooking could not be confirmed. Refresh your bookings before retrying, or call for help." });
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
   };
 
   const handleReportIssue = async () => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
     setStatus({ loading: false, message: "Opening a new issue request..." });
     try {
-      const booking = await reportCustomerIssue(token, { issueType: "New issue", urgency: "Flexible" });
-      setBookings((current) => [booking, ...current]);
+      const booking = await reportCustomerIssue(token, { issueType: "New issue", urgency: "Flexible", submissionId: submissionFor("new-issue") });
+      submissionIds.current.delete("new-issue");
+      setBookings((current) => [booking, ...current.filter(item => item._id !== booking._id)]);
       setStatus({ loading: false, message: "New issue reported. We will contact you for the details." });
     } catch {
-      setStatus({ loading: false, message: "Could not create a new issue online. Please call now if this is urgent." });
+      setStatus({ loading: false, message: "The request could not be confirmed. Refresh your bookings before retrying, or call if urgent." });
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
   };
 
@@ -93,7 +116,7 @@ export default function CustomerDashboard() {
                 }}
                 actions={(
                   <>
-                    <button className="mini-button" type="button" onClick={() => handleRebook(booking._id)}><RotateCcw size={16} aria-hidden="true" /> Rebook</button>
+                    <button className="mini-button" type="button" disabled={busy} onClick={() => handleRebook(booking._id)}><RotateCcw size={16} aria-hidden="true" /> Rebook</button>
                     <button className="mini-button" type="button" onClick={() => handleReceipt(booking._id)}><FileText size={16} aria-hidden="true" /> Receipt</button>
                   </>
                 )}
@@ -109,7 +132,7 @@ export default function CustomerDashboard() {
           <div className="action-list">
             <Link to="/assistant/annual-service"><RotateCcw aria-hidden="true" /> Rebook service</Link>
             <Link to="/assistant/not-sure"><CalendarClock aria-hidden="true" /> Report a new problem</Link>
-            <button type="button" onClick={handleReportIssue}><FileText aria-hidden="true" /> Create account issue record</button>
+            <button type="button" disabled={busy} onClick={handleReportIssue}><FileText aria-hidden="true" /> Create account issue record</button>
           </div>
         </article>
       </div>

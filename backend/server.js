@@ -75,6 +75,7 @@ app.use(errorHandler);
 
 connectDB()
   .then(() => {
+    require("./services/bookingJobLifecycle").startBookingRecovery();
     app.listen(PORT, () => {
       console.log(`Essex Heating Services API running on port ${PORT}`);
     });

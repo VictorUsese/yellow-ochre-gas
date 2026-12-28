@@ -1,5 +1,5 @@
-const Booking = require("../models/Booking");
 const Job = require("../models/Job");
+const { confirmJobStatus } = require("../services/bookingJobLifecycle");
 
 function populateJob(query) {
   return query
@@ -47,8 +47,11 @@ async function updateJob(req, res, next) {
     }
 
     const update = {};
-    if (req.body.status) update.status = req.body.status;
-    if (req.body.status === "Complete") update.completedAt = new Date();
+    if (req.body.status) {
+      update.status = req.body.status;
+      update.bookingStatusSynced = false;
+    }
+    if (req.body.status === "Complete" && existingJob.status !== "Complete") update.completedAt = new Date();
 
     const push = {};
     if (req.body.note || req.body.notes) {
@@ -70,12 +73,19 @@ async function updateJob(req, res, next) {
       }, {});
     }
 
-    const job = await populateJob(
-      Job.findByIdAndUpdate(req.params.jobId, update, { new: true })
-    );
+    const job = await populateJob(Job.findOneAndUpdate(
+      { _id: existingJob._id, status: existingJob.status, engineer: existingJob.engineer?._id || null },
+      update,
+      { new: true }
+    ));
+    if (!job) return res.status(409).json({ message: "Job changed. Refresh and try again." });
 
-    if (job.booking?._id && req.body.status) {
-      await Booking.findByIdAndUpdate(job.booking._id, { status: req.body.status });
+    if (req.body.status) {
+      try {
+        await confirmJobStatus(job);
+      } catch {
+        return res.status(503).json({ message: "Job saved but status confirmation is pending. Refresh before retrying." });
+      }
     }
 
     return res.json(job);
