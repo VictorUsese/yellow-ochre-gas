@@ -3,6 +3,7 @@ const Booking = require("../models/Booking");
 const Customer = require("../models/Customer");
 const Engineer = require("../models/Engineer");
 const Job = require("../models/Job");
+const { confirmJobStatus } = require("../services/bookingJobLifecycle");
 const LocationPage = require("../models/LocationPage");
 const QuoteRequest = require("../models/QuoteRequest");
 const Review = require("../models/Review");
@@ -66,27 +67,20 @@ async function assignEngineer(req, res, next) {
     let updated = job;
     if (!job.engineer || String(job.engineer._id) !== engineerId.toLowerCase()) {
       // Check the previous state so concurrent assignments cannot overwrite it.
+      const status = ["Unassigned", "Emergency triage", "Rebook requested"].includes(job.status)
+        ? "Engineer assigned" : job.status;
       updated = await Job.findOneAndUpdate(
         { _id: job._id, engineer: job.engineer?._id || null, status: job.status },
-        { $set: { engineer: engineer._id, status: "Engineer assigned" } },
+        { $set: { engineer: engineer._id, status, bookingStatusSynced: false } },
         { new: true }
       ).populate("booking engineer");
     }
     if (!updated) return res.status(409).json({ message: "Job changed. Refresh and try again" });
 
-    // Keep the existing booking status projection for other readers. The job
-    // remains authoritative if this secondary write fails.
-    if (updated.status === "Engineer assigned" && updated.booking &&
-        updated.booking.status !== updated.status) {
-      try {
-        const projection = await Booking.updateOne(
-          { _id: bookingId, status: updated.booking.status },
-          { $set: { status: updated.status } }
-        );
-        if (projection.matchedCount || projection.modifiedCount) updated.booking.status = updated.status;
-      } catch {
-        console.warn("Could not update booking assignment status");
-      }
+    try {
+      await confirmJobStatus(updated);
+    } catch {
+      return res.status(503).json({ message: "Assignment saved but status confirmation is pending. Refresh before retrying." });
     }
     return res.json(updated);
   } catch (error) {

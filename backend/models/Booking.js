@@ -11,6 +11,7 @@ const bookingSchema = new mongoose.Schema(
     answers: { type: Map, of: String, default: {} },
     mediaNote: String,
     status: { type: String, default: "Request received", index: true },
+    pendingStatus: String,
     source: { type: String, default: "pwa" },
     safetyFlag: { type: Boolean, default: false }
   },

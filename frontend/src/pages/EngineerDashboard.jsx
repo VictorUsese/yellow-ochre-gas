@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle, ClipboardEdit, FileText, Upload } from "lucide-react";
 import { EmptyState, JobCard } from "../components/DashboardList";
 import { useAuth } from "../context/AuthContext";
@@ -8,6 +8,8 @@ export default function EngineerDashboard() {
   const { token } = useAuth();
   const [jobs, setJobs] = useState([]);
   const [status, setStatus] = useState({ loading: true, message: "" });
+  const pending = useRef(new Set());
+  const [busyJobs, setBusyJobs] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -31,13 +33,19 @@ export default function EngineerDashboard() {
   }, [token]);
 
   const updateJob = async (id, payload) => {
+    if (pending.current.has(id)) return;
+    pending.current.add(id);
+    setBusyJobs([...pending.current]);
     setStatus({ loading: false, message: "Updating job..." });
     try {
       const updated = await updateEngineerJob(token, id, payload);
       setJobs((current) => current.map((job) => job._id === id ? updated : job));
       setStatus({ loading: false, message: "Job updated." });
     } catch {
-      setStatus({ loading: false, message: "Update failed. You can only manage jobs assigned to you." });
+      setStatus({ loading: false, message: "Update could not be confirmed. Refresh the job before retrying." });
+    } finally {
+      pending.current.delete(id);
+      setBusyJobs([...pending.current]);
     }
   };
 
@@ -93,10 +101,10 @@ export default function EngineerDashboard() {
             }}
             actions={(
               <>
-                <button className="mini-button" type="button" onClick={() => addNote(job._id)}><ClipboardEdit size={16} aria-hidden="true" /> Notes</button>
-                <button className="mini-button" type="button" onClick={() => addPhotoNote(job._id)}><Upload size={16} aria-hidden="true" /> Photos</button>
+                <button className="mini-button" type="button" disabled={busyJobs.includes(job._id)} onClick={() => addNote(job._id)}><ClipboardEdit size={16} aria-hidden="true" /> Notes</button>
+                <button className="mini-button" type="button" disabled={busyJobs.includes(job._id)} onClick={() => addPhotoNote(job._id)}><Upload size={16} aria-hidden="true" /> Photos</button>
                 <button className="mini-button" type="button" onClick={() => downloadReport(job._id)}><FileText size={16} aria-hidden="true" /> Report</button>
-                <button className="mini-button success" type="button" onClick={() => updateJob(job._id, { status: "Complete" })}><CheckCircle size={16} aria-hidden="true" /> Complete</button>
+                <button className="mini-button success" type="button" disabled={busyJobs.includes(job._id)} onClick={() => updateJob(job._id, { status: "Complete" })}><CheckCircle size={16} aria-hidden="true" /> Complete</button>
               </>
             )}
           />
