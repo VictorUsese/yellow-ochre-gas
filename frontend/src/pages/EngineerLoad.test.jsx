@@ -46,10 +46,10 @@ test("reloads the job after a 409 conflict", async () => {
   await act(async () => root.unmount());
 });
 
-test("reuses the same ID when a failed note is retried", async () => {
+test("keeps the note after a failure and reuses its ID", async () => {
   global.IS_REACT_ACT_ENVIRONMENT = true;
   let next = 0;
-  Object.defineProperty(window, "crypto", {   // the test browser has no crypto
+  Object.defineProperty(window, "crypto", {
     configurable: true,
     value: { getRandomValues: bytes => bytes.fill(++next) }
   });
@@ -57,21 +57,36 @@ test("reuses the same ID when a failed note is retried", async () => {
   getMyEngineerJobs.mockResolvedValueOnce([job]);
   updateEngineerJob.mockReset();
   updateEngineerJob.mockRejectedValueOnce(new Error("lost reply")).mockResolvedValue(job);
-  const prompt = jest.spyOn(window, "prompt").mockReturnValue("Valve replaced");
   const container = document.createElement("div");
+  document.body.appendChild(container); // forms only submit when on the page
   const root = createRoot(container);
+  const click = async (label) => {
+    const button = [...container.querySelectorAll("button")].find(b => b.textContent.trim() === label);
+    await act(async () => button.click());
+  };
+  const type = async (text) => {
+    const box = container.querySelector("textarea");
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set;
+    await act(async () => {
+      setValue.call(box, text);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
 
   await act(async () => root.render(<EngineerDashboard />));
-  const notes = [...container.querySelectorAll("button")].find(b => b.textContent.includes("Notes"));
-  await act(async () => notes.click());   // fails
-  await act(async () => notes.click());   // retry
-  await act(async () => notes.click());   // a new note
+  await click("Notes");
+  await type("Valve replaced");
+  await click("Save note");
+  expect(container.querySelector("textarea").value).toBe("Valve replaced");
+  expect(container.textContent).toContain("Not saved");
 
-  const ids = updateEngineerJob.mock.calls.map(call => call[2].entryId);
-  expect(ids[0]).toBeTruthy();
-  expect(ids[1]).toBe(ids[0]);
-  expect(ids[2]).not.toBe(ids[0]);
+  await click("Save note");
+  expect(container.querySelector("textarea")).toBeNull();
 
-  prompt.mockRestore();
+  const [first, retry] = updateEngineerJob.mock.calls.map(call => call[2].entryId);
+  expect(first).toBeTruthy();
+  expect(retry).toBe(first);
+
   await act(async () => root.unmount());
+  container.remove();
 });
