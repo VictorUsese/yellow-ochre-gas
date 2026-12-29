@@ -48,9 +48,16 @@ export default function CustomerDashboard() {
   }, [token]);
 
   useEffect(() => {
-    loadBookings();
-    return () => { loadSequence.current++; recordSequence.current++; };
-  }, [loadBookings]);
+  const loadRef = loadSequence;
+  const recordRef = recordSequence;
+
+  loadBookings();
+
+  return () => {
+    loadRef.current++;
+    recordRef.current++;
+  };
+}, [loadBookings]);
 
   function begin(key) {
     if (inFlight.current.has(key)) return false;
