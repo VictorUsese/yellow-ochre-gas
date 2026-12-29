@@ -23,6 +23,7 @@ const serviceCards = [
         title: type.title,
         description: type.summary,
         icon: serviceIcons[type.id],
+        image: type.image,
         alt: type.imageAlt,
         to: `/quote?type=${type.id}`,
     }))

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { CheckCircle, ClipboardEdit, FileText, Upload } from "lucide-react";
 import { EmptyState, JobCard } from "../components/DashboardList";
 import { useAuth } from "../context/AuthContext";
@@ -7,42 +7,46 @@ import { getEngineerReport, getMyEngineerJobs, updateEngineerJob } from "../serv
 export default function EngineerDashboard() {
   const { token } = useAuth();
   const [jobs, setJobs] = useState([]);
-  const [status, setStatus] = useState({ loading: true, message: "" });
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [message, setMessage] = useState("");
   const pending = useRef(new Set());
   const [busyJobs, setBusyJobs] = useState([]);
+  const loadSequence = useRef(0);
+
+  const loadJobs = useCallback(async () => {
+  const sequence = ++loadSequence.current;   // take a ticket
+    setLoading(true);
+    setLoadError("");                          // clear old messages
+    setMessage("");
+    try {
+      const data = await getMyEngineerJobs(token);
+      if (!Array.isArray(data)) throw new Error("Invalid job list");
+      if (sequence === loadSequence.current) setJobs(data);
+    } catch {
+      if (sequence === loadSequence.current) setLoadError("Could not load assigned jobs.");
+    } finally {
+      if (sequence === loadSequence.current) setLoading(false);
+    }
+  }, [token]);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadJobs() {
-      try {
-        const data = await getMyEngineerJobs(token);
-        if (active) setJobs(Array.isArray(data) ? data : []);
-      } catch {
-        if (active) setStatus({ loading: false, message: "Could not load assigned jobs." });
-        return;
-      }
-
-      if (active) setStatus({ loading: false, message: "" });
-    }
-
+    const loadRef = loadSequence;
     loadJobs();
-    return () => {
-      active = false;
-    };
-  }, [token]);
+    return () => { loadRef.current++; };       // ignore late replies
+  }, [loadJobs]);
 
   const updateJob = async (id, payload) => {
     if (pending.current.has(id)) return;
     pending.current.add(id);
     setBusyJobs([...pending.current]);
-    setStatus({ loading: false, message: "Updating job..." });
+    setMessage("Updating job...");
     try {
       const updated = await updateEngineerJob(token, id, payload);
       setJobs((current) => current.map((job) => job._id === id ? updated : job));
-      setStatus({ loading: false, message: "Job updated." });
+      setMessage("Job updated.");
     } catch {
-      setStatus({ loading: false, message: "Update could not be confirmed. Refresh the job before retrying." });
+      setMessage("Update could not be confirmed. Refresh the job before retrying.");
     } finally {
       pending.current.delete(id);
       setBusyJobs([...pending.current]);
@@ -70,7 +74,7 @@ export default function EngineerDashboard() {
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      setStatus({ loading: false, message: "Report could not be generated for this job." });
+      setMessage("Report could not be generated for this job.");
     }
   };
 
@@ -80,11 +84,18 @@ export default function EngineerDashboard() {
         <span className="eyebrow">Engineer dashboard</span>
         <h1>Assigned jobs</h1>
         <p>Review your assigned jobs, customer details, status and notes.</p>
-        {status.message && <p className="quote-submit-state offline" role="status">{status.message}</p>}
+          {message && <p className="quote-submit-state offline" role="status">{message}</p>}
+            <button className="mini-button" type="button" onClick={loadJobs} disabled={loading || busyJobs.length > 0}>Refresh jobs</button>
+            {loadError && (
+              <div role="alert">
+                <p>{loadError}</p>
+                <button className="mini-button" type="button" onClick={loadJobs}>Retry</button>
+              </div>
+            )}
       </div>
 
       <div className="panel-grid two">
-        {status.loading ? (
+        {loading ? (
           <EmptyState title="Loading assigned jobs" text="Checking your current Essex Heating Services jobs." />
         ) : jobs.length ? jobs.map((job) => {
           const booking = job.booking || {};
@@ -109,7 +120,7 @@ export default function EngineerDashboard() {
             )}
           />
           );
-        }) : (
+        }) : !loadError && (
           <EmptyState title="No assigned jobs" text="Assigned jobs will appear here after admin allocation." />
         )}
       </div>
