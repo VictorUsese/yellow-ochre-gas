@@ -54,10 +54,13 @@ export default function EngineerDashboard() {
         current.map((job) => (job._id === id ? updated : job)),
       );
       setMessage("Job updated.");
-    } catch {
-      setMessage(
-        "Update could not be confirmed. Refresh the job before retrying.",
-      );
+    } catch (error) {
+      if (error.response?.status === 409) {
+        await loadJobs();
+        setMessage("Your change was not saved because the job had changed. Check its latest status.");
+      } else {
+        setMessage("Update could not be confirmed. Refresh the job before retrying.");
+      }
     } finally {
       pending.current.delete(id);
       setBusyJobs([...pending.current]);
