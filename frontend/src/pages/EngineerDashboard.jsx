@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import { CheckCircle, ClipboardEdit, FileText, Upload } from "lucide-react";
 import { EmptyState, JobCard } from "../components/DashboardList";
 import { createSubmissionId } from "../data/bookingSubmission";
+import JobNoteForm from "../components/JobNoteForm";
 import { useAuth } from "../context/AuthContext";
 import {
   getEngineerReport,
@@ -19,6 +20,7 @@ export default function EngineerDashboard() {
   const [busyJobs, setBusyJobs] = useState([]);
   const loadSequence = useRef(0);
   const entryIds = useRef(new Map());
+  const [notes, setNotes] = useState({}); // job ID -> { text, error }
 
   const loadJobs = useCallback(async () => {
     const sequence = ++loadSequence.current; // take a ticket
@@ -59,6 +61,7 @@ export default function EngineerDashboard() {
       entryIds.current.delete(key);
       setJobs((current) => current.map((job) => (job._id === id ? updated : job)));  // updates the screen
       setMessage("Job updated.");
+      return true;
     } catch (error) {
       if (error.response?.status === 409) {
         await loadJobs();
@@ -72,10 +75,19 @@ export default function EngineerDashboard() {
     }
   };
 
-  const addNote = (id) => {
-    const note = window.prompt("Add a short job note");
-    if (note) updateJob(id, { note });
-  };
+  const setNote = (id, draft) =>
+  setNotes((current) => ({ ...current, [id]: draft }));
+
+  const saveNote = async (id) => {
+  const text = notes[id].text.trim();
+  if (!text) {
+    setNote(id, { text: "", error: "Write a note first." });
+    return;
+  }
+  setNote(id, { text, error: "" });
+  const saved = await updateJob(id, { note: text });
+  setNote(id, saved ? undefined : { text, error: "Not saved. Your text is still here, so you can try again." });
+};
 
   const addPhotoNote = (id) => {
     const photoUrl = window.prompt("Paste a photo URL or storage link");
@@ -155,7 +167,7 @@ export default function EngineerDashboard() {
                       className="mini-button"
                       type="button"
                       disabled={busyJobs.includes(job._id)}
-                      onClick={() => addNote(job._id)}
+                      onClick={() => setNote(job._id, notes[job._id] || { text: "", error: "" })}
                     >
                       <ClipboardEdit size={16} aria-hidden="true" /> Notes
                     </button>
@@ -174,6 +186,16 @@ export default function EngineerDashboard() {
                     >
                       <FileText size={16} aria-hidden="true" /> Report
                     </button>
+                    {notes[job._id] && (
+                      <JobNoteForm
+                        jobId={job._id}
+                        draft={notes[job._id]}
+                        busy={busyJobs.includes(job._id)}
+                        onChange={(text) => setNote(job._id, { text, error: "" })}
+                        onSave={() => saveNote(job._id)}
+                        onCancel={() => setNote(job._id, undefined)}
+                      />
+                    )}
                     {job.status === "Engineer assigned" && (
                       <button
                         className="mini-button"
