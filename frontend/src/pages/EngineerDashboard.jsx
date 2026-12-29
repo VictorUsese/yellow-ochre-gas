@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { CheckCircle, ClipboardEdit, FileText, Upload } from "lucide-react";
 import { EmptyState, JobCard } from "../components/DashboardList";
+import { createSubmissionId } from "../data/bookingSubmission";
 import { useAuth } from "../context/AuthContext";
 import {
   getEngineerReport,
@@ -17,6 +18,7 @@ export default function EngineerDashboard() {
   const pending = useRef(new Set());
   const [busyJobs, setBusyJobs] = useState([]);
   const loadSequence = useRef(0);
+  const entryIds = useRef(new Map());
 
   const loadJobs = useCallback(async () => {
     const sequence = ++loadSequence.current; // take a ticket
@@ -48,11 +50,14 @@ export default function EngineerDashboard() {
     pending.current.add(id);
     setBusyJobs([...pending.current]);
     setMessage("Updating job...");
+    const isEntry = Boolean(payload.note || payload.photoUrl);
+    const key = `${id}:${JSON.stringify(payload)}`;
+    if (isEntry && !entryIds.current.has(key)) entryIds.current.set(key, createSubmissionId());
+    const body = isEntry ? { ...payload, entryId: entryIds.current.get(key) } : payload;
     try {
-      const updated = await updateEngineerJob(token, id, payload);
-      setJobs((current) =>
-        current.map((job) => (job._id === id ? updated : job)),
-      );
+     const updated = await updateEngineerJob(token, id, body);
+      entryIds.current.delete(key);
+      setJobs((current) => current.map((job) => (job._id === id ? updated : job)));  // updates the screen
       setMessage("Job updated.");
     } catch (error) {
       if (error.response?.status === 409) {

@@ -11,13 +11,15 @@ const jobSchema = new mongoose.Schema(
       {
         body: String,
         createdBy: String,
-        createdAt: { type: Date, default: Date.now }
+        entryId: String,
+        createdAt: { type: Date, default: Date.now },
       }
     ],
     photos: [
       {
         url: String,
         caption: String,
+        entryId: String,
         uploadedAt: { type: Date, default: Date.now }
       }
     ],

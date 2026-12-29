@@ -45,3 +45,33 @@ test("reloads the job after a 409 conflict", async () => {
 
   await act(async () => root.unmount());
 });
+
+test("reuses the same ID when a failed note is retried", async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  let next = 0;
+  Object.defineProperty(window, "crypto", {   // the test browser has no crypto
+    configurable: true,
+    value: { getRandomValues: bytes => bytes.fill(++next) }
+  });
+  const job = { _id: "job", status: "In progress" };
+  getMyEngineerJobs.mockResolvedValueOnce([job]);
+  updateEngineerJob.mockReset();
+  updateEngineerJob.mockRejectedValueOnce(new Error("lost reply")).mockResolvedValue(job);
+  const prompt = jest.spyOn(window, "prompt").mockReturnValue("Valve replaced");
+  const container = document.createElement("div");
+  const root = createRoot(container);
+
+  await act(async () => root.render(<EngineerDashboard />));
+  const notes = [...container.querySelectorAll("button")].find(b => b.textContent.includes("Notes"));
+  await act(async () => notes.click());   // fails
+  await act(async () => notes.click());   // retry
+  await act(async () => notes.click());   // a new note
+
+  const ids = updateEngineerJob.mock.calls.map(call => call[2].entryId);
+  expect(ids[0]).toBeTruthy();
+  expect(ids[1]).toBe(ids[0]);
+  expect(ids[2]).not.toBe(ids[0]);
+
+  prompt.mockRestore();
+  await act(async () => root.unmount());
+});
