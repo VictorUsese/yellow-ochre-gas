@@ -38,6 +38,11 @@ async function getEngineerJobs(req, res, next) {
   }
 }
 
+const NEXT_STATUS = new Map([
+  ["Engineer assigned", "In progress"],
+  ["In progress", "Complete"]
+]);
+
 async function updateJob(req, res, next) {
   try {
     const existingJob = await populateJob(Job.findById(req.params.jobId));
@@ -45,6 +50,11 @@ async function updateJob(req, res, next) {
     if (!canManageJob(req, existingJob)) {
       return res.status(403).json({ message: "You can only manage jobs assigned to you" });
     }
+
+    const { status } = req.body;
+    if (status && status !== existingJob.status && NEXT_STATUS.get(existingJob.status) !== status) {
+    return res.status(409).json({ message: `Cannot change a job from ${existingJob.status} to ${status}.` });
+  }
 
     const update = {};
     if (req.body.status) {
