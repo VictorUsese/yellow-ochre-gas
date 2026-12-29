@@ -98,8 +98,8 @@ function startBookingRecovery() {
     running = true;
     try {
       await recoverPendingBookings();
-    } catch {
-      console.warn("Pending booking recovery will be retried");
+    } catch (error) {
+      console.warn("Pending booking recovery will be retried:", error.message);
     } finally {
       running = false;
     }
