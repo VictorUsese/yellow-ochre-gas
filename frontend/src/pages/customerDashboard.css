@@ -1,0 +1,93 @@
+.customer-dashboard .customer-panel-heading,
+.customer-dashboard .job-card-head,
+.customer-dashboard .job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.customer-dashboard .customer-panel-heading,
+.customer-dashboard .job-card-head {
+  justify-content: space-between;
+}
+
+.customer-dashboard .customer-panel-heading h2 { margin: 0; }
+.customer-dashboard .dashboard-panel,
+.customer-dashboard .customer-booking-card { min-width: 0; }
+.customer-dashboard .customer-booking-card { overflow-wrap: anywhere; }
+.customer-dashboard .customer-booking-card details { margin-block: 1rem; }
+.customer-dashboard .customer-booking-card summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: .5rem;
+}
+
+.customer-dashboard .customer-issue-form,
+.customer-dashboard .service-record {
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border, #d3dfe8);
+  border-radius: 1rem;
+}
+
+.customer-dashboard .customer-issue-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: .85rem;
+}
+
+.customer-dashboard .customer-issue-form label {
+  display: grid;
+  gap: .35rem;
+  font-weight: 600;
+}
+
+.customer-dashboard .customer-issue-form select,
+.customer-dashboard .customer-issue-form textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #b8c9d6;
+  border-radius: .5rem;
+  padding: .65rem;
+}
+
+.customer-dashboard .customer-issue-form textarea { min-height: 5rem; resize: vertical; }
+.customer-dashboard .customer-issue-form .job-actions,
+.customer-dashboard .record-actions { margin-top: 1rem; }
+.customer-dashboard .record-fields,
+.service-record-print .record-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .8rem;
+  overflow-wrap: anywhere;
+}
+.customer-dashboard .record-fields dt,
+.service-record-print .record-fields dt { font-weight: 600; }
+.customer-dashboard .record-fields dd,
+.service-record-print .record-fields dd { margin: .2rem 0 0; }
+.service-record-print { display: none; }
+
+@media (max-width: 640px) {
+  .customer-dashboard .customer-issue-form,
+  .customer-dashboard .service-record { padding: .9rem; }
+  .customer-dashboard .job-meta { grid-template-columns: 1fr; }
+  .customer-dashboard .job-actions button { min-height: 44px; }
+}
+
+@media print {
+  body:has(> .service-record-print) > * { display: none !important; }
+  body:has(> .service-record-print) > .service-record-print {
+    display: block !important;
+    color: #111;
+    background: #fff;
+    padding: 1rem;
+  }
+}
