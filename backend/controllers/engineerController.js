@@ -63,28 +63,34 @@ async function updateJob(req, res, next) {
     }
     if (req.body.status === "Complete" && existingJob.status !== "Complete") update.completedAt = new Date();
 
+    const entryId = typeof req.body.entryId === "string" ? req.body.entryId : undefined;
+    const alreadySaved = entries => Boolean(entryId) && (entries || []).some(entry => entry.entryId === entryId);
     const push = {};
-    if (req.body.note || req.body.notes) {
+    if ((req.body.note || req.body.notes) && !alreadySaved(existingJob.notes)) {
       push.notes = {
+        entryId,
         body: req.body.note || req.body.notes,
         createdBy: req.auth.role === "ADMIN" ? "admin" : "engineer"
       };
     }
-    if (req.body.photoUrl) {
+    if (req.body.photoUrl && !alreadySaved(existingJob.photos)) {
       push.photos = {
+        entryId,
         url: req.body.photoUrl,
         caption: req.body.photoCaption || "Engineer upload"
       };
     }
-    if (Object.keys(push).length) {
-      update.$push = Object.entries(push).reduce((acc, [key, value]) => {
-        acc[key] = value;
-        return acc;
-      }, {});
+
+      if (Object.keys(push).length) {
+      update.$push = push;
     }
 
+    const filter = { _id: existingJob._id, status: existingJob.status, engineer: existingJob.engineer?._id || null };
+    if (entryId && push.notes) filter["notes.entryId"] = { $ne: entryId };
+    if (entryId && push.photos) filter["photos.entryId"] = { $ne: entryId };
+
     const job = await populateJob(Job.findOneAndUpdate(
-      { _id: existingJob._id, status: existingJob.status, engineer: existingJob.engineer?._id || null },
+      filter,
       update,
       { new: true }
     ));
