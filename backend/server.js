@@ -28,7 +28,9 @@ const corsOptions = {
       origin === "https://www.yelloworchregas.co.uk" ||   // ← misspelled live domain
       origin === "https://yelloworchregas.co.uk" ||        // ← misspelled live domain
       origin === "https://yellowochregas-website.vercel.app" ||
-      origin === "https://yellowochregas-website-3gv58udgj-yellowochregas-2591s-projects.vercel.app";
+      origin === "https://yellowochregas-website-3gv58udgj-yellowochregas-2591s-projects.vercel.app"||
+      origin === process.env.FRONTEND_URL ||
+      /^https:\/\/deploy-preview-\d+--yellow-ochre-gas-2\.netlify\.app$/.test(origin);
 
     if (allowed) {
       return callback(null, true);
