@@ -3,6 +3,7 @@ import { CheckCircle, ClipboardEdit, FileText, Upload } from "lucide-react";
 import { EmptyState, JobCard } from "../components/DashboardList";
 import { createSubmissionId } from "../data/bookingSubmission";
 import JobNoteForm from "../components/JobNoteForm";
+import JobPhotoForm from "../components/JobPhotoForm";
 import { useAuth } from "../context/AuthContext";
 import {
   getEngineerReport,
@@ -21,6 +22,7 @@ export default function EngineerDashboard() {
   const loadSequence = useRef(0);
   const entryIds = useRef(new Map());
   const [notes, setNotes] = useState({}); // job ID -> { text, error }
+  const [photos, setPhotos] = useState({}); // job ID -> { url, caption, error }
 
   const loadJobs = useCallback(async () => {
     const sequence = ++loadSequence.current; // take a ticket
@@ -89,11 +91,20 @@ export default function EngineerDashboard() {
   setNote(id, saved ? undefined : { text, error: "Not saved. Your text is still here, so you can try again." });
 };
 
-  const addPhotoNote = (id) => {
-    const photoUrl = window.prompt("Paste a photo URL or storage link");
-    if (photoUrl)
-      updateJob(id, { photoUrl, photoCaption: "Engineer completion evidence" });
-  };
+  const setPhoto = (id, draft) =>
+  setPhotos((current) => ({ ...current, [id]: draft }));
+
+  const savePhoto = async (id) => {
+  const url = photos[id].url.trim();
+  const caption = photos[id].caption.trim();
+  if (!url.startsWith("https://")) {
+    setPhoto(id, { url, caption, error: "Enter a link that starts with https://" });
+    return;
+  }
+  setPhoto(id, { url, caption, error: "" });
+  const saved = await updateJob(id, { photoUrl: url, photoCaption: caption || "Engineer completion evidence" });
+  setPhoto(id, saved ? undefined : { url, caption, error: "Not saved. Your details are still here, so you can try again." });
+};
 
   const downloadReport = async (id) => {
     try {
@@ -175,7 +186,7 @@ export default function EngineerDashboard() {
                       className="mini-button"
                       type="button"
                       disabled={busyJobs.includes(job._id)}
-                      onClick={() => addPhotoNote(job._id)}
+                      onClick={() => setPhoto(job._id, photos[job._id] || { url: "", caption: "", error: "" })}
                     >
                       <Upload size={16} aria-hidden="true" /> Photos
                     </button>
@@ -194,6 +205,16 @@ export default function EngineerDashboard() {
                         onChange={(text) => setNote(job._id, { text, error: "" })}
                         onSave={() => saveNote(job._id)}
                         onCancel={() => setNote(job._id, undefined)}
+                      />
+                    )}
+                    {photos[job._id] && (
+                      <JobPhotoForm
+                        jobId={job._id}
+                        draft={photos[job._id]}
+                        busy={busyJobs.includes(job._id)}
+                        onChange={(field, value) => setPhoto(job._id, { ...photos[job._id], [field]: value, error: "" })}
+                        onSave={() => savePhoto(job._id)}
+                        onCancel={() => setPhoto(job._id, undefined)}
                       />
                     )}
                     {job.status === "Engineer assigned" && (
