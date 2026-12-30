@@ -4,6 +4,7 @@ import { EmptyState, JobCard } from "../components/DashboardList";
 import { createSubmissionId } from "../data/bookingSubmission";
 import JobNoteForm from "../components/JobNoteForm";
 import JobPhotoForm from "../components/JobPhotoForm";
+import JobDetails from "../components/JobDetails";
 import { useAuth } from "../context/AuthContext";
 import {
   getEngineerReport,
@@ -174,6 +175,7 @@ export default function EngineerDashboard() {
                 }}
                 actions={
                   <>
+                    <JobDetails job={job} />
                     <button
                       className="mini-button"
                       type="button"
