@@ -90,3 +90,45 @@ test("keeps the note after a failure and reuses its ID", async () => {
   await act(async () => root.unmount());
   container.remove();
 });
+
+test("rejects a bad photo link and saves a valid one", async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  Object.defineProperty(window, "crypto", {
+    configurable: true,
+    value: { getRandomValues: bytes => bytes.fill(7) }
+  });
+  const job = { _id: "job", status: "In progress" };
+  getMyEngineerJobs.mockResolvedValueOnce([job]);
+  updateEngineerJob.mockReset();
+  updateEngineerJob.mockResolvedValue(job);
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const click = async (label) => {
+    const button = [...container.querySelectorAll("button")].find(b => b.textContent.trim() === label);
+    await act(async () => button.click());
+  };
+  const typeLink = async (text) => {
+    const box = container.querySelector('input[name="url"]');
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    await act(async () => {
+      setValue.call(box, text);
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+
+  await act(async () => root.render(<EngineerDashboard />));
+  await click("Photos");
+  await typeLink("not a link");
+  await click("Save photo link");
+  expect(updateEngineerJob).not.toHaveBeenCalled();
+  expect(container.textContent).toContain("starts with https://");
+
+  await typeLink("https://example.com/boiler.jpg");
+  await click("Save photo link");
+  expect(updateEngineerJob.mock.calls[0][2].photoUrl).toBe("https://example.com/boiler.jpg");
+  expect(container.querySelector('input[name="url"]')).toBeNull();
+
+  await act(async () => root.unmount());
+  container.remove();
+});
